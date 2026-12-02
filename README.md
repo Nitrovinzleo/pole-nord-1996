@@ -1,31 +1,44 @@
 # 🎄 PÔLE NORD 1996 : L'Usine Éteinte
 
-Escape game narratif et exploration RPG 2D top-down (style graphique **Pokémon Rouge & Bleu / Game Boy Color 1996**, zéro univers Pokémon) — satire corporate et humour noir inspirée de l'univers de ***L'Apprenti Père Noël et le flocon magique*** (2013).
+Escape game narratif et exploration RPG 2D top-down (système graphique **Pokémon Rouge & Bleu / Game Boy Color 1996**, zéro univers Pokémon) — satire corporate et humour noir inspirée de l'univers de ***L'Apprenti Père Noël et le flocon magique*** (2013).
 
 ## 📖 Pitch
 
 Téléporté dans l'**Usine du Père Noël** à l'arrêt, **Nicolas** découvre que l'explosion démographique mondiale a poussé tous les lutins au burn-out total : ils sont devenus des « légumes » vidés de toute vie. Avec un **chronomètre avant Noël**, Nicolas doit enquêter à travers **8 salles interconnectées** (dialogues 100 % QCM) pour découvrir la vraie cause du mal, affronter le Conseil des Anciens et libérer le **Flocon Magique** afin de rebooster tous les lutins d'un coup pour Noël.
 
-## 📂 Documentation & Design
+## 🚀 Lancer ou Générer l'Exécutable Windows (`.exe`)
 
-- **[GAME_DESIGN.md](./GAME_DESIGN.md)** — Cahier des charges complet, déroulé détaillé des 8 salles, contrôles 100 % clavier, Menu Pause, options et découpage technique en 6 parties.
-- **[MOODBOARD.md](./MOODBOARD.md)** — Direction artistique officielle, planches pixel-art des personnages et référence des décors illustrés.
+```bash
+# Installer les dépendances
+npm install
 
-## 🛠️ Stack Technique Prévue
+# Lancer les tests automatisés (validation des 8 salles, glace & fusibles)
+npm test
 
-- **Application exécutable Windows (`.exe`)** : Electron + Vite + React + TypeScript + Canvas 2D (`electron-builder`)
-- **Rendu** : Décors pixel-art illustrés haute qualité + sprites et portraits détourés
-- **Contrôles** : 100 % clavier remappable (`ZQSD` / Flèches, `Entrée` / `Espace`, `Échap`)
-- **Audio** : Synthétiseur chiptune 8-bit 4 canaux (Web Audio API)
-- **IA Hybride (optionnelle)** : Dialogues QCM complets hors-ligne + support optionnel Google Gemini API
+# Lancer en mode développement (fenêtre desktop Electron)
+npm run dev
 
-## 🗺️ Feuille de Route (Découpage en 6 Parties)
+# Compiler l'application exécutable autonome Windows (.exe portable)
+npm run package:win
+```
 
-- [x] **Design & Pré-production** : Moodboard, casting, déroulé détaillé des 8 salles, touches & menus
-- [ ] **Assets finaux** : Décors illustrés haute qualité des 8 salles + planches finales des personnages
-- [ ] **Partie 1** : Socle exécutable Electron + React + TypeScript + sauvegarde JSON locale
-- [ ] **Partie 2** : Moteur Canvas 2D, décors illustrés & sprites pixel-art détourés
-- [ ] **Partie 3** : Déplacements (marche + glissade sur glace), clavier remappable & audio chiptune 8-bit
-- [ ] **Partie 4** : Interface RPG Gen 1 (Dialogues QCM, Menu Pause 6 entrées, Options, Puzzles, Chrono)
-- [ ] **Partie 5** : Intégration complète des 8 salles & épilogue réveillé
-- [ ] **Partie 6** : Tests de progression & packaging exécutable Windows (`.exe`)
+L'exécutable généré se trouve dans `release/Pole-Nord-1996-Portable.exe`.
+
+## 🎮 Contrôles (100 % Clavier, remappables dans Options)
+
+| Action | Touches par défaut |
+| :--- | :--- |
+| **Déplacer / Naviguer** | `Z Q S D` ou `↑ ↓ ← →` |
+| **Interagir / Valider (Bouton A)** | `Entrée` ou `Espace` |
+| **Menu Pause / Retour (Bouton B)** | `Échap` *(+ `Retour arrière`)* |
+
+## 📂 Découpage Modulaire du Projet
+
+- `docs/moodboard/` & [MOODBOARD.md](./MOODBOARD.md) — Planches IA haute qualité & références du film
+- [GAME_DESIGN.md](./GAME_DESIGN.md) — Cahier des charges complet des 8 salles, touches & menus
+- `electron/` — **Partie 1** : Application desktop Windows + sauvegarde JSON locale
+- `public/assets/` — **Partie 2** : 8 décors illustrés haute qualité + 18 sprites & 12 portraits détourés
+- `src/engine/` & `src/audio/` — **Parties 2 & 3** : Moteur Canvas 2D, glissade sur glace, clavier remappable & synthétiseur chiptune 8-bit 4 canaux
+- `src/ui/` & `src/ai/` — **Partie 4** : Interface Gen 1 (Dialogues QCM, Menu Pause 6 entrées, Options, Puzzles, Chrono, aide Gemini optionnelle)
+- `src/data/` — **Partie 5** : Objets, 6 preuves d'enquête et scripts complets des 8 salles + épilogue réveillé
+- `tests/` — **Partie 6** : Suite Vitest vérifiant l'accessibilité BFS et la solvabilité de toutes les énigmes

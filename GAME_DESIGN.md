@@ -89,10 +89,8 @@
 - [x] Liste exacte et architecture des salles validées (8 salles en parcours progressif avec retour arrière libre)
 - [x] Design détaillé des 8 salles terminé (Salles 1 à 8)
 - [x] Touches, Menu Pause, Paramètres et Chronomètre validés
-- [ ] **Prochaine étape (dès réinitialisation du quota de génération d'images IA, ~3h50)** :
-  1. Générer les **4 décors illustrés haute qualité manquants** au niveau exact de `ref-decors-salles.jpg` : **Salle 4 (Bureaux RH)**, **Salle 5 (Infirmerie Corporate)**, **Salle 6 (Hangar de Randolf)**, **Salle 7 (Quai Polaire)** + versions propres sans anciens lutins des **Salles 2 et 3**.
-  2. Générer les **planches IA haute qualité** d'**Edgar**, **Monsieur Noël**, **Solange Folichon**, **Père Noël victorien**, **Randolf**, **Tim-Tim** et **Rufus** au même niveau exact que `05-heros-nicolas-sheet.jpg` et `06-lutins-sheet.jpg`.
-  3. Valider le moodboard 100 % complet, puis développer les **Parties 1 à 6** jusqu'au `.exe` Windows et pousser les commits découpés sur `https://github.com/Nitrovinzleo/pole-nord-1996.git`.
+- [x] Assets IA haute qualité générés et détourés (8 décors illustrés + 18 sprites + 12 portraits PNG transparents)
+- [x] Développement complet des 6 parties + tests Vitest + exécutable Windows (`.exe`) + push découpé sur GitHub (`pole-nord-1996`)
 
 ---
 
