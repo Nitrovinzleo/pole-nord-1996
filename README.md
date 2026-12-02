@@ -1,6 +1,6 @@
 # 🎄 PÔLE NORD 1996 : L'Usine Éteinte
 
-Escape game narratif et exploration RPG 2D top-down (système graphique **Pokémon Rouge & Bleu / Game Boy Color 1996**, zéro univers Pokémon) — satire corporate et humour noir inspirée de l'univers de ***L'Apprenti Père Noël et le flocon magique*** (2013).
+Escape game narratif et exploration RPG 2D top-down — satire corporate et humour noir inspirée de l'univers de ***L'Apprenti Père Noël et le flocon magique*** (2013).
 
 ## 📖 Pitch
 
