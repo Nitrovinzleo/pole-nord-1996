@@ -1,0 +1,388 @@
+:root {
+  --bg-shell: #0d1018;
+  --gb-white: #fafcff;
+  --gb-ink: #12141e;
+  --gb-crimson: #c6282e;
+  --gb-gold: #f5c84c;
+  --gb-green: #269c5b;
+  --gb-ice: #8ecae6;
+  --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --font-body: 'VT323', 'Consolas', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at top, #182236 0%, var(--bg-shell) 72%);
+  color: var(--gb-white);
+  font-family: var(--font-pixel);
+  overflow: hidden;
+}
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+}
+
+.console-viewport {
+  position: relative;
+  width: min(92vw, 700px);
+  background: #0a0c12;
+  border: 4px solid #2b344a;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72), 0 0 0 2px #05060a;
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #10131e;
+  border-bottom: 3px solid #2b344a;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+}
+
+.hud-room {
+  color: #f4f8ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-timer {
+  color: var(--gb-gold);
+  white-space: nowrap;
+}
+
+.hud-timer.urgent {
+  color: #ff5964;
+  animation: blink 0.8s steps(2) infinite;
+}
+
+.hud-timer.saved {
+  color: #5ee89b;
+}
+
+.canvas-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: calc(100vh - 110px);
+  background: #0a0c12;
+  overflow: hidden;
+}
+
+.game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* Authentic 1996 Pokémon Gen 1 double-bordered pixel box */
+.gb-box {
+  background: var(--gb-white);
+  color: var(--gb-ink);
+  border: 4px solid var(--gb-ink);
+  box-shadow: inset 0 0 0 3px var(--gb-white), inset 0 0 0 6px var(--gb-ink);
+  padding: 14px 16px;
+}
+
+.dialogue-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 10px;
+  gap: 8px;
+}
+
+.qcm-box {
+  align-self: flex-end;
+  min-width: 240px;
+  max-width: 92%;
+  padding: 12px 16px;
+}
+
+.qcm-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-size: 21px;
+  line-height: 1.18;
+  padding: 4px 6px;
+  color: var(--gb-ink);
+}
+
+.qcm-option.active {
+  background: #e6f0fa;
+  font-weight: bold;
+}
+
+.qcm-cursor {
+  display: inline-block;
+  width: 14px;
+  color: var(--gb-crimson);
+  flex-shrink: 0;
+}
+
+.dialogue-box {
+  display: flex;
+  gap: 12px;
+  min-height: 132px;
+  align-items: stretch;
+}
+
+.dialogue-portrait {
+  width: 92px;
+  height: 92px;
+  flex-shrink: 0;
+  background: #f2f7fc;
+  border: 3px solid var(--gb-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  align-self: center;
+}
+
+.dialogue-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.dialogue-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.dialogue-speaker {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--gb-crimson);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.dialogue-text {
+  font-family: var(--font-body);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--gb-ink);
+  word-break: break-word;
+}
+
+.dialogue-next {
+  align-self: flex-end;
+  font-size: 11px;
+  color: var(--gb-crimson);
+  animation: blink 0.7s steps(2) infinite;
+}
+
+/* Pause Menu (right-aligned Pokemon START menu) */
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 20, 0.55);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 12px;
+}
+
+.overlay-center {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.pause-list {
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pause-item {
+  font-size: 11px;
+  padding: 7px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pause-item.active {
+  background: #e4eef9;
+  color: var(--gb-crimson);
+}
+
+.subpanel-box {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subpanel-title {
+  font-size: 12px;
+  color: var(--gb-crimson);
+  border-bottom: 2px solid var(--gb-ink);
+  padding-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.subpanel-body {
+  font-family: var(--font-body);
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.subpanel-footer {
+  font-size: 9px;
+  color: #465066;
+  border-top: 2px dashed #c0c8d8;
+  padding-top: 8px;
+}
+
+.footer-controls {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: #10131e;
+  border-top: 3px solid #2b344a;
+  font-size: 8.5px;
+  color: #9cb0cc;
+}
+
+/* Puzzle digit slots */
+.digit-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.digit-slot {
+  width: 56px;
+  height: 70px;
+  border: 3px solid var(--gb-ink);
+  background: #eef4fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+
+.digit-slot.active {
+  background: #fff3c4;
+  border-color: var(--gb-crimson);
+  color: var(--gb-crimson);
+}
+
+.fuse-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.fuse-switch {
+  width: 68px;
+  padding: 12px 6px;
+  border: 3px solid var(--gb-ink);
+  text-align: center;
+  font-size: 10px;
+  background: #f8d7da;
+  color: #7c1820;
+}
+
+.fuse-switch.on {
+  background: #d1f5df;
+  color: #126136;
+}
+
+.fuse-switch.active {
+  outline: 4px solid var(--gb-gold);
+}
+
+.toast-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 14px;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.title-screen,
+.ending-screen {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #101c34 0%, #1c3154 55%, #121826 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.title-logo {
+  color: var(--gb-gold);
+  font-size: 20px;
+  line-height: 1.5;
+  text-shadow: 3px 3px 0 #8a1c24, 5px 5px 0 #0a0c12;
+}
+
+.title-sub {
+  font-family: var(--font-body);
+  font-size: 24px;
+  color: #d6ecff;
+  margin-top: 6px;
+}
+
+@keyframes blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
