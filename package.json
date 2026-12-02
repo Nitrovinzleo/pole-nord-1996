@@ -1,0 +1,34 @@
+{
+  "name": "pole-nord-1996",
+  "version": "1.0.0",
+  "description": "PÔLE NORD 1996 : L'Usine Éteinte — Escape game RPG rétro 1996 dans l'Usine du Père Noël en burn-out",
+  "author": "Nitrovinzleo",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "wait-on http://localhost:5173 && npm run build:electron && electron .",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/rename-cjs.mjs",
+    "build:web": "tsc --noEmit && vite build",
+    "build": "npm run build:web && npm run build:electron",
+    "package:win": "npm run build && electron-builder --win --x64",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9",
+    "wait-on": "^8.0.3"
+  }
+}

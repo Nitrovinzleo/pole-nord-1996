@@ -1,0 +1,21 @@
+{
+  "appId": "com.nitrovinzleo.polenord1996",
+  "productName": "Pole Nord 1996 - L'Usine Eteinte",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "dist-electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "Pole-Nord-1996-Portable.exe"
+  }
+}
