@@ -1,19 +1,8 @@
 export interface LoadedAssets {
-  rooms: Record<string, HTMLImageElement>;
+  worldMap: HTMLImageElement;
   sprites: Record<string, HTMLImageElement>;
   portraits: Record<string, string>;
 }
-
-const ROOM_KEYS = [
-  'room1',
-  'room2',
-  'room3',
-  'room4',
-  'room5',
-  'room6',
-  'room7',
-  'room8',
-];
 
 const SPRITE_KEYS = [
   'nicolas_down',
@@ -61,14 +50,11 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 export async function preloadAssets(): Promise<LoadedAssets> {
-  const rooms: Record<string, HTMLImageElement> = {};
   const sprites: Record<string, HTMLImageElement> = {};
   const portraits: Record<string, string> = {};
 
-  await Promise.all([
-    ...ROOM_KEYS.map(async (k) => {
-      rooms[k] = await loadImage(`./assets/rooms/${k}.png`);
-    }),
+  const [worldMap] = await Promise.all([
+    loadImage('./assets/world_map.png'),
     ...SPRITE_KEYS.map(async (k) => {
       sprites[k] = await loadImage(`./assets/sprites/${k}.png`);
     }),
@@ -78,5 +64,5 @@ export async function preloadAssets(): Promise<LoadedAssets> {
     portraits[k] = `./assets/portraits/${k}.png`;
   }
 
-  return { rooms, sprites, portraits };
+  return { worldMap, sprites, portraits };
 }

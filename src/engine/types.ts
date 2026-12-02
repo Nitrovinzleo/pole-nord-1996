@@ -12,7 +12,7 @@ export type RoomId =
 
 export type TextSpeed = 'slow' | 'normal' | 'fast';
 
-export type KeyAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel';
+export type KeyAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'map';
 
 export interface KeyBindings {
   up: string[];
@@ -21,6 +21,7 @@ export interface KeyBindings {
   right: string[];
   confirm: string[];
   cancel: string[];
+  map: string[];
 }
 
 export interface GameSettings {
@@ -28,7 +29,7 @@ export interface GameSettings {
   sfxVolume: number; // 0..100
   muted: boolean;
   textSpeed: TextSpeed;
-  relaxedTimer: boolean; // true = no Game Over when timer reaches 00:00
+  relaxedTimer: boolean;
   keyBindings: KeyBindings;
 }
 
@@ -56,7 +57,7 @@ export interface DialogueChoice {
 export interface DialogueNode {
   id: string;
   speaker: string;
-  portrait?: string; // portrait filename without .png
+  portrait?: string;
   text: string;
   choices?: DialogueChoice[];
   nextNodeId?: string;
@@ -81,18 +82,19 @@ export type PuzzleType =
 export interface RoomNpc {
   id: string;
   name: string;
-  x: number; // 0..15 grid coordinate
-  y: number; // 0..15 grid coordinate
-  sprite: string; // sprite key when factory is in burn-out
-  spriteSaved?: string; // sprite key once factorySaved = true
+  zoneId: RoomId;
+  x: number; // 0..83 world grid coordinate
+  y: number; // 0..71 world grid coordinate
+  sprite: string;
+  spriteSaved?: string;
   scale?: number;
   solid?: boolean;
-  /** Returns entry node ID based on current game state */
   getDialogue: (state: GameState) => { tree: DialogueTree; startId: string };
 }
 
 export interface RoomHotspot {
   id: string;
+  zoneId: RoomId;
   label: string;
   x: number;
   y: number;
@@ -103,37 +105,58 @@ export interface RoomHotspot {
   onInteract: (state: GameState) => { tree: DialogueTree; startId: string };
 }
 
-export interface RoomExit {
+export interface WorldDoor {
   id: string;
+  label: string;
   x: number;
   y: number;
   w: number;
   h: number;
-  targetRoom: RoomId;
-  targetX: number;
-  targetY: number;
-  targetDir: Direction;
-  requiredFlag?: string;
-  lockedMessage?: string;
+  orientation: 'horizontal' | 'vertical';
+  requiredFlag: string;
+  lockedMessage: string;
   lockedPuzzle?: PuzzleType;
 }
 
-export interface RoomDef {
+export interface ZoneRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface ZoneDef {
   id: RoomId;
-  index: number; // 1..8
+  index: number;
   name: string;
   shortName: string;
-  bgAsset: string; // ./assets/rooms/roomX.png
+  color: string;
+  rects: ZoneRect[];
+  labelX: number;
+  labelY: number;
+  ambientSnow?: boolean;
+}
+
+export interface CorridorRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface WorldDef {
+  cols: number;
+  rows: number;
   spawnX: number;
   spawnY: number;
   spawnDir: Direction;
-  /** 16 strings of length 16: '.' walkable, '#' solid wall/furniture, 'I' sliding ice, 'R' ice rock stopper */
+  /** rows strings of length cols: '#' void/solid, '.' walkable, 'I' sliding ice, 'R' ice rock stopper */
   grid: string[];
+  zones: ZoneDef[];
+  corridors: CorridorRect[];
+  doors: WorldDoor[];
   npcs: RoomNpc[];
   hotspots: RoomHotspot[];
-  exits: RoomExit[];
-  ambientSnow?: boolean;
-  epilogueTint?: string;
 }
 
 export interface GameState {
@@ -141,11 +164,11 @@ export interface GameState {
   playerX: number;
   playerY: number;
   playerDir: Direction;
-  inventory: string[]; // item IDs
-  clues: string[]; // clue IDs
+  inventory: string[];
+  clues: string[];
   flags: Record<string, boolean>;
   visitedRooms: RoomId[];
-  remainingSeconds: number; // 3600 = 60 minutes before Christmas
+  remainingSeconds: number;
   qcmCorrectCount: number;
   qcmTotalCount: number;
   factorySaved: boolean;

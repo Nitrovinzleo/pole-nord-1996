@@ -1,12 +1,13 @@
 import { GameSettings, KeyAction, KeyBindings } from './types';
 
 export const DEFAULT_KEY_BINDINGS: KeyBindings = {
-  up: ['KeyW', 'ArrowUp'], // KeyW = 'Z' on AZERTY physical layout, plus ArrowUp
+  up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
-  left: ['KeyA', 'ArrowLeft'], // KeyA = 'Q' on AZERTY physical layout, plus ArrowLeft
+  left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   confirm: ['Enter', 'Space'],
   cancel: ['Escape', 'Backspace'],
+  map: ['KeyM', 'Tab'],
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -18,24 +19,21 @@ export const DEFAULT_SETTINGS: GameSettings = {
   keyBindings: DEFAULT_KEY_BINDINGS,
 };
 
-/**
- * Matches a KeyboardEvent against customizable key bindings.
- * Supports both AZERTY (Z/Q/S/D) and QWERTY via event.code and event.key!
- */
 export function matchKeyAction(e: KeyboardEvent, bindings: KeyBindings): KeyAction | null {
   const code = e.code;
   const keyLower = e.key.toLowerCase();
 
-  // Check explicit bindings first (supports remapping)
-  for (const action of ['up', 'down', 'left', 'right', 'confirm', 'cancel'] as KeyAction[]) {
-    if (bindings[action].includes(code) || bindings[action].includes(e.key)) {
+  for (const action of ['up', 'down', 'left', 'right', 'confirm', 'cancel', 'map'] as KeyAction[]) {
+    const list = bindings[action] ?? [];
+    if (list.includes(code) || list.includes(e.key)) {
       return action;
     }
   }
 
-  // Fallback AZERTY letter match if default bindings are active
+  // AZERTY letter fallbacks when using default bindings
   if (bindings.up === DEFAULT_KEY_BINDINGS.up && keyLower === 'z') return 'up';
   if (bindings.left === DEFAULT_KEY_BINDINGS.left && keyLower === 'q') return 'left';
+  if (bindings.map === DEFAULT_KEY_BINDINGS.map && keyLower === 'm') return 'map';
 
   return null;
 }
@@ -46,6 +44,8 @@ export function formatKeyCode(code: string): string {
     KeyA: 'Q / A',
     KeyS: 'S',
     KeyD: 'D',
+    KeyM: 'M',
+    Tab: 'TAB',
     ArrowUp: '↑',
     ArrowDown: '↓',
     ArrowLeft: '←',

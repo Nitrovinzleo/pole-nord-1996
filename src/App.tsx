@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { chiptune } from './audio/chiptune';
-import { ROOMS } from './data/rooms';
+import { WORLD } from './data/worldData';
 import { LoadedAssets, preloadAssets } from './engine/assets';
 import { DEFAULT_SETTINGS, matchKeyAction } from './engine/input';
 import {
-  computeIceSlidePath,
+  computeWorldIceSlidePath,
+  detectZoneAt,
   dirDelta,
-  findExitAt,
-  findInteractableAhead,
-  isIceTile,
-  isTileWalkable,
+  findDoorAt,
+  findWorldInteractableAhead,
+  getZoneById,
+  isDoorLocked,
+  isWorldIceTile,
+  isWorldTileWalkable,
 } from './engine/movement';
-import { renderGameFrame } from './engine/renderer';
+import { renderWorldFrame, VIEWPORT_H, VIEWPORT_W } from './engine/renderer';
 import {
   DialogueChoice,
   DialogueTree,
@@ -23,18 +26,19 @@ import {
 import { DialogueBox } from './ui/DialogueBox';
 import { EndingScreen } from './ui/EndingScreen';
 import { HudBar } from './ui/HudBar';
+import { MapModal } from './ui/MapModal';
 import { PauseMenu } from './ui/PauseMenu';
 import { PuzzleModal } from './ui/PuzzleModal';
 import { TitleScreen } from './ui/TitleScreen';
 
-const INITIAL_TIME_SECONDS = 60 * 60; // 60 minutes before Christmas
+const INITIAL_TIME_SECONDS = 60 * 60;
 
 export function createInitialGameState(): GameState {
   return {
     currentRoom: 'room1',
-    playerX: ROOMS.room1.spawnX,
-    playerY: ROOMS.room1.spawnY,
-    playerDir: ROOMS.room1.spawnDir,
+    playerX: WORLD.spawnX,
+    playerY: WORLD.spawnY,
+    playerDir: WORLD.spawnDir,
     inventory: [],
     clues: [],
     flags: {},
@@ -55,26 +59,26 @@ const INTRO_DIALOGUE: { tree: DialogueTree; startId: string } = {
       id: 'intro1',
       speaker: 'Nicolas',
       portrait: 'nicolas_shock',
-      text: "Aïe ! Le Portail m'a téléporté dans l'Usine du Père Noël… mais tout est gelé et silencieux !",
+      text: "Aïe ! Le Portail m'a téléporté dans l'immense Usine du Père Noël… mais tout est gelé et silencieux !",
       nextNodeId: 'intro2',
     },
     intro2: {
       id: 'intro2',
       speaker: 'Nicolas',
       portrait: 'nicolas_shock',
-      text: "Regarde le chronomètre avant Noël ! Tous les lutins sont épuisés et devenus des « légumes »… Je dois trouver la vraie solution tout seul pour tous les rebooster !",
+      text: "Tous les lutins sont devenus des « légumes » en plein burn-out ! Je dois traverser les couloirs et les 8 zones de l'usine pour trouver la vraie solution avant la fin du chrono !",
       nextNodeId: 'intro3',
     },
     intro3: {
       id: 'intro3',
-      speaker: 'Astuce Clavier',
+      speaker: 'Astuce Clavier & Carte',
       portrait: 'nicolas_happy',
-      text: "Déplace-toi avec ZQSD ou les Flèches, appuie sur ENTRÉE / ESPACE devant ce qui brille ou devant un personnage, et sur ÉCHAP pour le Menu Pause (SAC, CARNET, PLAN, SAUVER, OPTIONS).",
+      text: "ZQSD / Flèches pour marcher · ENTRÉE / ESPACE pour interagir · M (ou TAB) pour ouvrir la CARTE complète de l'usine avec ta position · ÉCHAP pour le Menu Pause.",
     },
   },
 };
 
-const STORAGE_SAVE_KEY = 'pole-nord-1996-save';
+const STORAGE_SAVE_KEY = 'pole-nord-1996-world-save';
 const STORAGE_SETTINGS_KEY = 'pole-nord-1996-settings';
 
 export const App: React.FC = () => {
@@ -93,6 +97,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<PuzzleType | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [toast, setToast] = useState<string>('');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -111,14 +116,14 @@ export const App: React.FC = () => {
   }>({
     moving: false,
     path: [],
-    fromX: ROOMS.room1.spawnX,
-    fromY: ROOMS.room1.spawnY,
-    toX: ROOMS.room1.spawnX,
-    toY: ROOMS.room1.spawnY,
+    fromX: WORLD.spawnX,
+    fromY: WORLD.spawnY,
+    toX: WORLD.spawnX,
+    toY: WORLD.spawnY,
     progress: 0,
-    stepMs: 145,
-    renderX: ROOMS.room1.spawnX,
-    renderY: ROOMS.room1.spawnY,
+    stepMs: 120,
+    renderX: WORLD.spawnX,
+    renderY: WORLD.spawnY,
     shockwaveStart: 0,
   });
 
@@ -126,10 +131,9 @@ export const App: React.FC = () => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((cur) => (cur === msg ? '' : cur));
-    }, 2400);
+    }, 2600);
   }, []);
 
-  // Load assets, settings & save on boot
   useEffect(() => {
     let mounted = true;
     async function init() {
@@ -164,7 +168,7 @@ export const App: React.FC = () => {
       if (!mounted) return;
       setAssets(loadedAssets);
       if (loadedSettings) {
-        const merged = {
+        const merged: GameSettings = {
           ...DEFAULT_SETTINGS,
           ...loadedSettings,
           keyBindings: {
@@ -175,7 +179,8 @@ export const App: React.FC = () => {
         setSettings(merged);
         chiptune.updateSettings(merged);
       }
-      if (loadedSave && loadedSave.state) {
+      // Only load save if its coordinates belong to the 84x72 mega-world
+      if (loadedSave?.state && loadedSave.state.playerY >= 20) {
         setSavedSlot(loadedSave);
       }
       setScreen('title');
@@ -223,6 +228,7 @@ export const App: React.FC = () => {
     animRef.current.moving = false;
     animRef.current.path = [];
     setPauseOpen(false);
+    setMapOpen(false);
     setActivePuzzle(null);
     setScreen('playing');
     chiptune.startMusic('burnout');
@@ -238,6 +244,7 @@ export const App: React.FC = () => {
     animRef.current.moving = false;
     animRef.current.path = [];
     setPauseOpen(false);
+    setMapOpen(false);
     setActivePuzzle(null);
     setActiveDialogue(null);
     setScreen('playing');
@@ -245,7 +252,6 @@ export const App: React.FC = () => {
     showToast('Partie chargée !');
   }, [savedSlot, showToast]);
 
-  // Apply side-effects of dialogue nodes & choices
   const applyEffects = useCallback(
     (effects: {
       giveItem?: string;
@@ -297,7 +303,6 @@ export const App: React.FC = () => {
     []
   );
 
-  // Puzzle resolution handler
   const handlePuzzleSolved = useCallback(
     (puzzle: PuzzleType) => {
       setActivePuzzle(null);
@@ -306,7 +311,7 @@ export const App: React.FC = () => {
           ...prev,
           flags: { ...prev.flags, room1_door_open: true },
         }));
-        showToast('Porte vers la Salle 2 déverrouillée !');
+        showToast("Porte Nord vers l'Atelier Jouets ouverte !");
       } else if (puzzle === 'room2_locker') {
         setGameState((prev) => ({
           ...prev,
@@ -322,7 +327,7 @@ export const App: React.FC = () => {
               id: 'ok',
               speaker: "Casier d'Edgar",
               portrait: 'nicolas_happy',
-              text: "CLIC ! Le casier s'ouvre ! Tu récupères la CLÉ DU DORTOIR — la porte tout en haut vers la Salle 3 est déverrouillée !",
+              text: "CLIC ! Tu récupères la CLÉ DU DORTOIR ! La porte blindée du couloir Ouest vers la Salle de Pause & Dortoir vient de s'ouvrir !",
             },
           },
         });
@@ -341,7 +346,7 @@ export const App: React.FC = () => {
               id: 'ok',
               speaker: 'Dossier Médical Secret (Débloqué !)',
               portrait: 'nicolas_shock',
-              text: "RÉVÉLATION : Les lutins n'ont aucune maladie physique — leur batterie de magie s'est vidée parce qu'ils ne voient jamais la joie des enfants ! (Preuve #3 ajoutée & Sas Nord vers l'Infirmerie ouvert !)",
+              text: "RÉVÉLATION : Les lutins n'ont aucune maladie physique — leur magie s'est vidée parce qu'ils ne voient jamais la joie des enfants ! (Preuve #3 ajoutée & couloir Est vers l'Infirmerie ouvert !)",
             },
           },
         });
@@ -350,7 +355,7 @@ export const App: React.FC = () => {
           ...prev,
           flags: { ...prev.flags, room5_door_open: true },
         }));
-        showToast('Sas vers le Hangar de Randolf (Salle 6) ouvert !');
+        showToast('Couloir Est vers le Hangar de Randolf ouvert !');
       } else if (puzzle === 'room6_fuses') {
         setGameState((prev) => ({
           ...prev,
@@ -363,7 +368,7 @@ export const App: React.FC = () => {
               id: 'ok',
               speaker: 'Dégivrage Activé !',
               portrait: 'nicolas_happy',
-              text: "Les 5 fusibles sont au VERT ! La glace fond sur la grande porte de garage vers le Quai Polaire Extérieur (Salle 7) !",
+              text: 'Les 5 fusibles sont au VERT ! La grande porte de garage Nord vers le Quai Polaire Extérieur vient de se dégeler !',
             },
           },
         });
@@ -382,14 +387,14 @@ export const App: React.FC = () => {
               id: 'wave1',
               speaker: 'ONDE DU FLOCON MAGIQUE !!',
               portrait: 'nicolas_happy',
-              text: "BOOOOM-TING !! Une vague dorée traverse les 8 salles ! Les Quotas 1996 sont abolis et TOUS les lutins de l'usine sont reboostés d'un coup en énergie pour Noël !",
+              text: "BOOOOM-TING !! Une vague dorée traverse toute la méga-usine ! Les Quotas 1996 sont abolis et TOUS les lutins sont reboostés d'un coup en énergie pour Noël !",
               nextNodeId: 'wave2',
             },
             wave2: {
               id: 'wave2',
               speaker: 'Monsieur Noël',
               portrait: 'monsieur_noel',
-              text: "Écoute la musique qui reprend ! Tu peux maintenant retraverser librement toute l'usine pour admirer les lutins souriants et franchir le Portail doré en Salle 1 !",
+              text: "La passerelle Express Sud vient de s'ouvrir ! Balade-toi librement dans toute l'usine illuminée (touche M pour la carte) jusqu'au Portail doré en Zone 1 !",
             },
           },
         });
@@ -398,9 +403,11 @@ export const App: React.FC = () => {
     [showToast]
   );
 
-  // Countdown timer before Christmas
+  // Countdown timer
   useEffect(() => {
-    if (screen !== 'playing' || pauseOpen || activePuzzle || gameState.factorySaved) return;
+    if (screen !== 'playing' || pauseOpen || mapOpen || activePuzzle || gameState.factorySaved) {
+      return;
+    }
     const id = window.setInterval(() => {
       setGameState((prev) => {
         if (prev.factorySaved || prev.gameWon || prev.gameOver) return prev;
@@ -413,61 +420,42 @@ export const App: React.FC = () => {
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [screen, pauseOpen, activePuzzle, gameState.factorySaved, settings.relaxedTimer]);
+  }, [screen, pauseOpen, mapOpen, activePuzzle, gameState.factorySaved, settings.relaxedTimer]);
 
   // Overworld keyboard navigation & interaction (100% keyboard-only!)
   useEffect(() => {
-    if (screen !== 'playing' || activeDialogue || activePuzzle || pauseOpen) return;
+    if (screen !== 'playing' || activeDialogue || activePuzzle || pauseOpen || mapOpen) return;
 
-    const triggerTileTransition = (nx: number, ny: number) => {
-      const cur = stateRef.current;
-      const room = ROOMS[cur.currentRoom];
-      const exit = findExitAt(room, nx, ny);
-      if (!exit) return;
-
-      if (exit.requiredFlag && !cur.flags[exit.requiredFlag]) {
-        chiptune.sfxError();
-        setActiveDialogue({
-          nodeId: 'locked',
-          tree: {
-            locked: {
-              id: 'locked',
-              speaker: 'Porte Verrouillée',
-              text: exit.lockedMessage || 'Cette porte est verrouillée.',
-              choices: exit.lockedPuzzle
-                ? [
-                    { label: 'Ouvrir le panneau de déverrouillage', openPuzzle: exit.lockedPuzzle },
-                    { label: 'Reculer' },
-                  ]
-                : undefined,
-            },
+    const openLockedDoorPrompt = (door: NonNullable<ReturnType<typeof findDoorAt>>) => {
+      chiptune.sfxError();
+      setActiveDialogue({
+        nodeId: 'locked',
+        tree: {
+          locked: {
+            id: 'locked',
+            speaker: door.label,
+            text: door.lockedMessage,
+            choices: door.lockedPuzzle
+              ? [
+                  { label: 'Ouvrir le panneau de déverrouillage', openPuzzle: door.lockedPuzzle },
+                  { label: 'Reculer' },
+                ]
+              : undefined,
           },
-        });
-        return;
-      }
-
-      chiptune.sfxStep();
-      const target = ROOMS[exit.targetRoom];
-      animRef.current.moving = false;
-      animRef.current.path = [];
-      animRef.current.renderX = exit.targetX;
-      animRef.current.renderY = exit.targetY;
-      setGameState((prev) => ({
-        ...prev,
-        currentRoom: target.id,
-        playerX: exit.targetX,
-        playerY: exit.targetY,
-        playerDir: exit.targetDir,
-        visitedRooms: prev.visitedRooms.includes(target.id)
-          ? prev.visitedRooms
-          : [...prev.visitedRooms, target.id],
-      }));
+        },
+      });
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const action = matchKeyAction(e, settings.keyBindings);
       if (!action) return;
       e.preventDefault();
+
+      if (action === 'map') {
+        chiptune.sfxConfirm();
+        setMapOpen(true);
+        return;
+      }
 
       if (action === 'cancel') {
         chiptune.sfxConfirm();
@@ -478,10 +466,15 @@ export const App: React.FC = () => {
       if (animRef.current.moving) return;
 
       const cur = stateRef.current;
-      const room = ROOMS[cur.currentRoom];
 
       if (action === 'confirm') {
-        const target = findInteractableAhead(room, cur.playerX, cur.playerY, cur.playerDir, cur);
+        const target = findWorldInteractableAhead(
+          WORLD,
+          cur,
+          cur.playerX,
+          cur.playerY,
+          cur.playerDir
+        );
         if (!target) return;
         chiptune.sfxConfirm();
         if (target.type === 'npc' && target.npc) {
@@ -490,8 +483,8 @@ export const App: React.FC = () => {
         } else if (target.type === 'hotspot' && target.hotspot) {
           const d = target.hotspot.onInteract(cur);
           setActiveDialogue({ tree: d.tree, nodeId: d.startId });
-        } else if (target.type === 'exit' && target.exit) {
-          triggerTileTransition(target.exit.x, target.exit.y);
+        } else if (target.type === 'door' && target.door) {
+          openLockedDoorPrompt(target.door);
         }
         return;
       }
@@ -501,23 +494,22 @@ export const App: React.FC = () => {
       const nx = cur.playerX + dx;
       const ny = cur.playerY + dy;
 
-      // Always turn Nicolas to face pressed direction
       setGameState((prev) => (prev.playerDir === dir ? prev : { ...prev, playerDir: dir }));
 
-      // Check exit even if exit is on border wall
-      const exitAhead = findExitAt(room, nx, ny);
-      if (exitAhead && exitAhead.requiredFlag && !cur.flags[exitAhead.requiredFlag]) {
-        triggerTileTransition(nx, ny);
+      // Bumping into a locked blast door inside a corridor immediately explains how to unlock it!
+      const doorAhead = findDoorAt(WORLD, nx, ny);
+      if (doorAhead && isDoorLocked(doorAhead, cur.flags)) {
+        openLockedDoorPrompt(doorAhead);
         return;
       }
 
-      if (!isTileWalkable(room, nx, ny)) {
+      if (!isWorldTileWalkable(WORLD, cur.flags, nx, ny)) {
         return;
       }
 
-      // Ice-sliding physics in Room 7!
-      if (isIceTile(room, nx, ny)) {
-        const slidePath = computeIceSlidePath(room, cur.playerX, cur.playerY, dir);
+      // Ice-sliding physics on Zone 7's frozen lake!
+      if (isWorldIceTile(WORLD, nx, ny)) {
+        const slidePath = computeWorldIceSlidePath(WORLD, cur.flags, cur.playerX, cur.playerY, dir);
         if (slidePath.length > 0) {
           chiptune.sfxIceSlide();
           animRef.current.moving = true;
@@ -527,12 +519,11 @@ export const App: React.FC = () => {
           animRef.current.toX = slidePath[0].x;
           animRef.current.toY = slidePath[0].y;
           animRef.current.progress = 0;
-          animRef.current.stepMs = 75; // slick brisk ice slide!
+          animRef.current.stepMs = 70;
         }
         return;
       }
 
-      // Normal 1-tile step
       chiptune.sfxStep();
       animRef.current.moving = true;
       animRef.current.path = [{ x: nx, y: ny }];
@@ -541,14 +532,14 @@ export const App: React.FC = () => {
       animRef.current.toX = nx;
       animRef.current.toY = ny;
       animRef.current.progress = 0;
-      animRef.current.stepMs = 135;
+      animRef.current.stepMs = 115;
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, activeDialogue, activePuzzle, pauseOpen, settings.keyBindings]);
+  }, [screen, activeDialogue, activePuzzle, pauseOpen, mapOpen, settings.keyBindings]);
 
-  // Main Canvas 2D Render & Movement Interpolation Loop
+  // Smooth scrolling Canvas 2D Loop
   useEffect(() => {
     if (screen !== 'playing' || !assets) return;
     let rafId = 0;
@@ -560,7 +551,6 @@ export const App: React.FC = () => {
 
       const anim = animRef.current;
       const cur = stateRef.current;
-      const room = ROOMS[cur.currentRoom];
 
       if (anim.moving && anim.path.length > 0) {
         anim.progress += dt / anim.stepMs;
@@ -577,40 +567,32 @@ export const App: React.FC = () => {
             anim.toY = anim.path[0].y;
           } else {
             anim.moving = false;
-            // Commit final player position & check room exits / Room 7 ice key auto-pickup!
-            const exit = findExitAt(room, arrived.x, arrived.y);
-            if (exit && (!exit.requiredFlag || cur.flags[exit.requiredFlag])) {
-              const target = ROOMS[exit.targetRoom];
-              anim.renderX = exit.targetX;
-              anim.renderY = exit.targetY;
-              setGameState((prev) => ({
-                ...prev,
-                currentRoom: target.id,
-                playerX: exit.targetX,
-                playerY: exit.targetY,
-                playerDir: exit.targetDir,
-                visitedRooms: prev.visitedRooms.includes(target.id)
-                  ? prev.visitedRooms
-                  : [...prev.visitedRooms, target.id],
-              }));
-            } else {
-              setGameState((prev) => ({
+            const zone = detectZoneAt(WORLD, arrived.x, arrived.y);
+            setGameState((prev) => {
+              const nextRoom = zone ? zone.id : prev.currentRoom;
+              const nextVisited =
+                zone && !prev.visitedRooms.includes(zone.id)
+                  ? [...prev.visitedRooms, zone.id]
+                  : prev.visitedRooms;
+              return {
                 ...prev,
                 playerX: arrived.x,
                 playerY: arrived.y,
-              }));
-              // Auto-trigger ice key pickup when sliding onto (8, 11) in Room 7!
-              if (
-                cur.currentRoom === 'room7' &&
-                arrived.x === 8 &&
-                arrived.y === 11 &&
-                !cur.inventory.includes('item_elevator_key')
-              ) {
-                const hs = room.hotspots.find((h) => h.id === 'hs_ice_key');
-                if (hs) {
-                  const d = hs.onInteract(cur);
-                  setActiveDialogue({ tree: d.tree, nodeId: d.startId });
-                }
+                currentRoom: nextRoom,
+                visitedRooms: nextVisited,
+              };
+            });
+
+            // Auto-pickup Clé du Monte-Charge when sliding onto (70, 16) on Zone 7's ice lake!
+            if (
+              arrived.x === 70 &&
+              arrived.y === 16 &&
+              !cur.inventory.includes('item_elevator_key')
+            ) {
+              const hs = WORLD.hotspots.find((h) => h.id === 'hs_ice_key');
+              if (hs) {
+                const d = hs.onInteract(cur);
+                setActiveDialogue({ tree: d.tree, nodeId: d.startId });
               }
             }
           }
@@ -630,9 +612,9 @@ export const App: React.FC = () => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        renderGameFrame({
+        renderWorldFrame({
           ctx,
-          room: ROOMS[stateRef.current.currentRoom],
+          world: WORLD,
           assets,
           state: stateRef.current,
           renderX: anim.renderX,
@@ -698,14 +680,19 @@ export const App: React.FC = () => {
     [activeDialogue, applyEffects]
   );
 
-  const currentRoomDef = ROOMS[gameState.currentRoom];
+  const liveZone =
+    detectZoneAt(WORLD, gameState.playerX, gameState.playerY) ??
+    getZoneById(WORLD, gameState.currentRoom);
+  const hudLocationLabel = detectZoneAt(WORLD, gameState.playerX, gameState.playerY)
+    ? liveZone.name
+    : `Couloir · près de ${liveZone.shortName}`;
 
   return (
     <main className="app-frame">
       <section className="console-viewport" aria-label="Écran de jeu Pôle Nord 1996">
         {screen === 'playing' && (
           <HudBar
-            roomName={currentRoomDef.name}
+            roomName={hudLocationLabel}
             remainingSeconds={gameState.remainingSeconds}
             factorySaved={gameState.factorySaved}
             relaxedTimer={settings.relaxedTimer}
@@ -731,7 +718,12 @@ export const App: React.FC = () => {
 
           {screen === 'playing' && (
             <>
-              <canvas ref={canvasRef} width={512} height={512} className="game-canvas" />
+              <canvas
+                ref={canvasRef}
+                width={VIEWPORT_W}
+                height={VIEWPORT_H}
+                className="game-canvas"
+              />
 
               {toast && <div className="gb-box toast-banner">{toast}</div>}
 
@@ -754,12 +746,25 @@ export const App: React.FC = () => {
                 />
               )}
 
+              {mapOpen && (
+                <MapModal
+                  world={WORLD}
+                  state={gameState}
+                  settings={settings}
+                  onClose={() => setMapOpen(false)}
+                />
+              )}
+
               {pauseOpen && (
                 <PauseMenu
                   state={gameState}
                   settings={settings}
                   onUpdateSettings={handleUpdateSettings}
                   onSave={handleSave}
+                  onOpenMap={() => {
+                    setPauseOpen(false);
+                    setMapOpen(true);
+                  }}
                   onClose={() => setPauseOpen(false)}
                   onReturnTitle={() => {
                     chiptune.stopMusic();
@@ -792,9 +797,10 @@ export const App: React.FC = () => {
         </div>
 
         <footer className="footer-controls">
-          <span>ZQSD / ↑↓←→ : BOUGER</span>
-          <span>ENTRÉE / ESPACE : INTERAGIR (A)</span>
-          <span>ÉCHAP : PAUSE / RETOUR (B)</span>
+          <span>ZQSD/↑↓←→ : BOUGER</span>
+          <span>ENTRÉE/ESPACE : A</span>
+          <span>M : CARTE USINE</span>
+          <span>ÉCHAP : PAUSE</span>
         </footer>
       </section>
     </main>

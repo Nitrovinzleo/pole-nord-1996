@@ -12,7 +12,7 @@ class ChiptuneEngine {
     muted: false,
     textSpeed: 'normal',
     relaxedTimer: false,
-    keyBindings: { up: [], down: [], left: [], right: [], confirm: [], cancel: [] },
+    keyBindings: { up: [], down: [], left: [], right: [], confirm: [], cancel: [], map: [] },
   };
 
   private ensureContext(): AudioContext | null {

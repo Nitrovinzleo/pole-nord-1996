@@ -1,7 +1,15 @@
-import { Direction, GameState, RoomDef, RoomExit, RoomHotspot, RoomNpc } from './types';
+import {
+  Direction,
+  GameState,
+  RoomHotspot,
+  RoomId,
+  RoomNpc,
+  WorldDef,
+  WorldDoor,
+  ZoneDef,
+} from './types';
 
-export const GRID_SIZE = 16;
-export const TILE_PX = 32; // 16 * 32 = 512px room canvas
+export const TILE_PX = 32;
 
 export function dirDelta(dir: Direction): { dx: number; dy: number } {
   switch (dir) {
@@ -16,17 +24,42 @@ export function dirDelta(dir: Direction): { dx: number; dy: number } {
   }
 }
 
-export function getTileChar(room: RoomDef, x: number, y: number): string {
-  if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return '#';
-  const row = room.grid[y];
+export function getWorldTileChar(world: WorldDef, x: number, y: number): string {
+  if (x < 0 || y < 0 || x >= world.cols || y >= world.rows) return '#';
+  const row = world.grid[y];
   if (!row || x >= row.length) return '#';
   return row[x];
 }
 
-export function isTileWalkable(room: RoomDef, x: number, y: number): boolean {
-  const tile = getTileChar(room, x, y);
+export function findDoorAt(world: WorldDef, x: number, y: number): WorldDoor | null {
+  for (const door of world.doors) {
+    if (x >= door.x && x < door.x + door.w && y >= door.y && y < door.y + door.h) {
+      return door;
+    }
+  }
+  return null;
+}
+
+export function isDoorLocked(door: WorldDoor, flags: Record<string, boolean>): boolean {
+  return !flags[door.requiredFlag];
+}
+
+export function isWorldTileWalkable(
+  world: WorldDef,
+  flags: Record<string, boolean>,
+  x: number,
+  y: number,
+  ignoreDoors = false
+): boolean {
+  const tile = getWorldTileChar(world, x, y);
   if (tile === '#' || tile === 'R') return false;
-  for (const npc of room.npcs) {
+
+  if (!ignoreDoors) {
+    const door = findDoorAt(world, x, y);
+    if (door && isDoorLocked(door, flags)) return false;
+  }
+
+  for (const npc of world.npcs) {
     if (npc.solid !== false && npc.x === x && npc.y === y) {
       return false;
     }
@@ -34,25 +67,13 @@ export function isTileWalkable(room: RoomDef, x: number, y: number): boolean {
   return true;
 }
 
-export function isIceTile(room: RoomDef, x: number, y: number): boolean {
-  return getTileChar(room, x, y) === 'I';
+export function isWorldIceTile(world: WorldDef, x: number, y: number): boolean {
+  return getWorldTileChar(world, x, y) === 'I';
 }
 
-export function findExitAt(room: RoomDef, x: number, y: number): RoomExit | null {
-  for (const ex of room.exits) {
-    if (x >= ex.x && x < ex.x + ex.w && y >= ex.y && y < ex.y + ex.h) {
-      return ex;
-    }
-  }
-  return null;
-}
-
-/**
- * Compute full ice slide destination (for Room 7 polar ice pond puzzle).
- * Returns step-by-step path tiles until hitting a non-ice tile or stopping before an obstacle.
- */
-export function computeIceSlidePath(
-  room: RoomDef,
+export function computeWorldIceSlidePath(
+  world: WorldDef,
+  flags: Record<string, boolean>,
   startX: number,
   startY: number,
   dir: Direction
@@ -62,49 +83,58 @@ export function computeIceSlidePath(
   let cx = startX;
   let cy = startY;
 
-  for (let steps = 0; steps < 16; steps++) {
+  for (let steps = 0; steps < 24; steps++) {
     const nx = cx + dx;
     const ny = cy + dy;
-    if (!isTileWalkable(room, nx, ny)) break;
+    if (!isWorldTileWalkable(world, flags, nx, ny)) break;
     cx = nx;
     cy = ny;
     path.push({ x: cx, y: cy });
-    if (!isIceTile(room, cx, cy)) break;
+    if (!isWorldIceTile(world, cx, cy)) break;
   }
-
   return path;
 }
 
-export interface InteractionTarget {
-  type: 'npc' | 'hotspot' | 'exit';
-  npc?: RoomNpc;
-  hotspot?: RoomHotspot;
-  exit?: RoomExit;
+export function detectZoneAt(world: WorldDef, x: number, y: number): ZoneDef | null {
+  for (const z of world.zones) {
+    for (const r of z.rects) {
+      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+        return z;
+      }
+    }
+  }
+  return null;
 }
 
-/**
- * Find the NPC, hotspot, or locked exit right in front of Nicolas (or under Nicolas's feet for floor clues).
- */
-export function findInteractableAhead(
-  room: RoomDef,
+export function getZoneById(world: WorldDef, id: RoomId): ZoneDef {
+  return world.zones.find((z) => z.id === id) || world.zones[0];
+}
+
+export interface WorldInteractionTarget {
+  type: 'npc' | 'hotspot' | 'door';
+  npc?: RoomNpc;
+  hotspot?: RoomHotspot;
+  door?: WorldDoor;
+}
+
+export function findWorldInteractableAhead(
+  world: WorldDef,
+  state: GameState,
   px: number,
   py: number,
-  dir: Direction,
-  _state: GameState
-): InteractionTarget | null {
+  dir: Direction
+): WorldInteractionTarget | null {
   const { dx, dy } = dirDelta(dir);
   const tx = px + dx;
   const ty = py + dy;
 
-  // 1. Check NPC directly in front
-  for (const npc of room.npcs) {
+  for (const npc of world.npcs) {
     if (npc.x === tx && npc.y === ty) {
       return { type: 'npc', npc };
     }
   }
 
-  // 2. Check Hotspot directly in front (or within its bounding box)
-  for (const hs of room.hotspots) {
+  for (const hs of world.hotspots) {
     const w = hs.w ?? 1;
     const h = hs.h ?? 1;
     if (tx >= hs.x && tx < hs.x + w && ty >= hs.y && ty < hs.y + h) {
@@ -112,14 +142,13 @@ export function findInteractableAhead(
     }
   }
 
-  // 3. Check locked exit ahead
-  const ex = findExitAt(room, tx, ty);
-  if (ex) {
-    return { type: 'exit', exit: ex };
+  const door = findDoorAt(world, tx, ty);
+  if (door && isDoorLocked(door, state.flags)) {
+    return { type: 'door', door };
   }
 
-  // 4. Check hotspot right under player's feet (e.g. floor note / cracked portal)
-  for (const hs of room.hotspots) {
+  // Also check floor hotspot right under player's feet
+  for (const hs of world.hotspots) {
     const w = hs.w ?? 1;
     const h = hs.h ?? 1;
     if (px >= hs.x && px < hs.x + w && py >= hs.y && py < hs.y + h) {

@@ -1,40 +1,40 @@
 import { LoadedAssets } from './assets';
-import { findInteractableAhead, TILE_PX } from './movement';
-import { Direction, GameState, RoomDef } from './types';
+import {
+  detectZoneAt,
+  findWorldInteractableAhead,
+  isDoorLocked,
+  TILE_PX,
+} from './movement';
+import { Direction, GameState, WorldDef } from './types';
 
-export interface RenderParams {
+export const VIEWPORT_W = 576; // 18 x 18 visible tiles around Nicolas (generous Among-Us sightline!)
+export const VIEWPORT_H = 576;
+
+export interface WorldRenderParams {
   ctx: CanvasRenderingContext2D;
-  room: RoomDef;
+  world: WorldDef;
   assets: LoadedAssets;
   state: GameState;
-  renderX: number; // smoothly interpolated grid X (0..15)
-  renderY: number; // smoothly interpolated grid Y (0..15)
+  renderX: number;
+  renderY: number;
   playerDir: Direction;
   isMoving: boolean;
   timeMs: number;
-  shockwaveProgress: number; // 0 = inactive, 0..1 = expanding golden wave
+  shockwaveProgress: number;
 }
 
-interface Snowflake {
-  x: number;
-  y: number;
-  speed: number;
-  size: number;
-  drift: number;
-}
-
-const SNOWFLAKES: Snowflake[] = Array.from({ length: 42 }, (_, i) => ({
-  x: ((i * 73) % 512),
-  y: ((i * 137) % 512),
-  speed: 0.4 + (i % 5) * 0.22,
+const SNOWFLAKES = Array.from({ length: 48 }, (_, i) => ({
+  x: (i * 89) % VIEWPORT_W,
+  y: (i * 157) % VIEWPORT_H,
+  speed: 0.45 + (i % 5) * 0.2,
   size: i % 3 === 0 ? 4 : 3,
   drift: ((i % 7) - 3) * 0.14,
 }));
 
-export function renderGameFrame(params: RenderParams): void {
+export function renderWorldFrame(params: WorldRenderParams): void {
   const {
     ctx,
-    room,
+    world,
     assets,
     state,
     renderX,
@@ -45,93 +45,116 @@ export function renderGameFrame(params: RenderParams): void {
     shockwaveProgress,
   } = params;
 
+  const worldPxW = world.cols * TILE_PX;
+  const worldPxH = world.rows * TILE_PX;
+
+  // Smooth scrolling camera centered directly on Nicolas!
+  const targetCamX = (renderX + 0.5) * TILE_PX - VIEWPORT_W / 2;
+  const targetCamY = (renderY + 0.5) * TILE_PX - VIEWPORT_H / 2;
+  const camX = Math.round(Math.max(0, Math.min(worldPxW - VIEWPORT_W, targetCamX)));
+  const camY = Math.round(Math.max(0, Math.min(worldPxH - VIEWPORT_H, targetCamY)));
+
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, 512, 512);
+  ctx.fillStyle = '#0b0f19';
+  ctx.fillRect(0, 0, VIEWPORT_W, VIEWPORT_H);
 
-  // 1. Draw the full high-craft illustrated pixel-art room backdrop!
-  const bg = assets.rooms[room.id];
-  if (bg) {
-    ctx.drawImage(bg, 0, 0, 512, 512);
-  } else {
-    ctx.fillStyle = '#18202c';
-    ctx.fillRect(0, 0, 512, 512);
-  }
+  ctx.save();
+  ctx.translate(-camX, -camY);
 
-  // 2. If factory is saved (epilogue), add a warm festive golden glow & sparkling lights!
-  if (state.factorySaved) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const pulse = 0.08 + 0.04 * Math.sin(timeMs / 400);
-    ctx.fillStyle = `rgba(255, 224, 130, ${pulse.toFixed(3)})`;
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.restore();
+  // 1. Draw the visible slice of the giant 2688x2304 illustrated factory mega-map!
+  ctx.drawImage(
+    assets.worldMap,
+    camX,
+    camY,
+    VIEWPORT_W,
+    VIEWPORT_H,
+    camX,
+    camY,
+    VIEWPORT_W,
+    VIEWPORT_H
+  );
 
-    // Festive twinkling fairy lights along the top edge
-    const lightColors = ['#ff4d5a', '#ffe066', '#66e0a3', '#66c2ff'];
-    for (let i = 0; i < 16; i++) {
-      const lx = i * 32 + 16;
-      const ly = 10 + (i % 2) * 4;
-      const on = Math.floor(timeMs / 350 + i) % 2 === 0;
-      ctx.fillStyle = '#14141e';
-      ctx.fillRect(lx - 4, ly - 4, 8, 8);
-      ctx.fillStyle = on ? lightColors[i % 4] : '#505868';
-      ctx.fillRect(lx - 2, ly - 2, 4, 4);
-    }
-  }
+  // 2. Physical Blast Doors inside corridors (closed crimson/steel shutter vs open green frame!)
+  for (const door of world.doors) {
+    const dx = door.x * TILE_PX;
+    const dy = door.y * TILE_PX;
+    const dw = door.w * TILE_PX;
+    const dh = door.h * TILE_PX;
+    const locked = isDoorLocked(door, state.flags);
 
-  // 3. Draw subtle animated pixel sparkles on interactive clues/objects & exits
-  for (const hs of room.hotspots) {
-    const show = hs.sparkle && (!hs.sparkleCondition || hs.sparkleCondition(state));
-    if (show) {
-      const cx = (hs.x + (hs.w ?? 1) / 2) * TILE_PX;
-      const cy = (hs.y + (hs.h ?? 1) / 2) * TILE_PX;
-      const phase = Math.sin(timeMs / 260 + hs.x * 1.7 + hs.y);
-      if (phase > 0.1) {
-        const s = phase > 0.65 ? 5 : 3;
-        ctx.fillStyle = '#fff9c4';
-        ctx.fillRect(Math.round(cx - s), Math.round(cy - 1), s * 2 + 1, 2);
-        ctx.fillRect(Math.round(cx - 1), Math.round(cy - s), 2, s * 2 + 1);
+    if (locked) {
+      // Heavy industrial blast door shutter blocking the corridor
+      ctx.fillStyle = '#2d374b';
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.strokeStyle = '#111520';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
+
+      // Diagonal hazard stripes
+      ctx.fillStyle = '#c83238';
+      if (door.orientation === 'horizontal') {
+        ctx.fillRect(dx + 4, dy + dh / 2 - 4, dw - 8, 8);
+      } else {
+        ctx.fillRect(dx + dw / 2 - 4, dy + 4, 8, dh - 8);
       }
+
+      // Blinking red lock indicator LED
+      const blink = Math.floor(timeMs / 400) % 2 === 0;
+      ctx.fillStyle = blink ? '#ff4d5a' : '#8a1c24';
+      ctx.fillRect(Math.round(dx + dw / 2 - 4), Math.round(dy + dh / 2 - 4), 8, 8);
+    } else {
+      // Open doorway threshold markers with green LEDs on sides
+      ctx.fillStyle = '#4de896';
+      ctx.fillRect(dx + 2, dy + 2, 6, 6);
+      ctx.fillRect(dx + dw - 8, dy + dh - 8, 6, 6);
     }
   }
 
-  // Draw glowing exit chevrons so navigation between rooms is always unmistakable
-  for (const ex of room.exits) {
-    const unlocked = !ex.requiredFlag || Boolean(state.flags[ex.requiredFlag]);
-    const cx = (ex.x + ex.w / 2) * TILE_PX;
-    const cy = (ex.y + ex.h / 2) * TILE_PX;
-    const bob = Math.round(Math.sin(timeMs / 320) * 2);
-    ctx.save();
-    ctx.fillStyle = unlocked ? 'rgba(92, 232, 148, 0.85)' : 'rgba(232, 76, 86, 0.85)';
-    ctx.strokeStyle = '#12121a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy + bob, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+  // 3. Subtle pixel sparkles on interactive clues/objects in viewport
+  for (const hs of world.hotspots) {
+    const show = hs.sparkle && (!hs.sparkleCondition || hs.sparkleCondition(state));
+    if (!show) continue;
+    const cx = (hs.x + (hs.w ?? 1) / 2) * TILE_PX;
+    const cy = (hs.y + (hs.h ?? 1) / 2) * TILE_PX;
+    if (cx < camX - 32 || cx > camX + VIEWPORT_W + 32 || cy < camY - 32 || cy > camY + VIEWPORT_H + 32) {
+      continue;
+    }
+    const phase = Math.sin(timeMs / 260 + hs.x * 1.5 + hs.y);
+    if (phase > 0.1) {
+      const s = phase > 0.65 ? 5 : 3;
+      ctx.fillStyle = '#fff9c4';
+      ctx.fillRect(Math.round(cx - s), Math.round(cy - 1), s * 2 + 1, 2);
+      ctx.fillRect(Math.round(cx - 1), Math.round(cy - s), 2, s * 2 + 1);
+    }
   }
 
-  // 4. Y-sorted entities (NPCs + Nicolas) so depth overlap feels 100% authentic RPG!
+  // 4. Y-sorted entities (only visible NPCs + Nicolas!)
   interface DrawableEntity {
     sortY: number;
     draw: () => void;
   }
-
   const entities: DrawableEntity[] = [];
 
-  for (const npc of room.npcs) {
+  for (const npc of world.npcs) {
+    const centerX = (npc.x + 0.5) * TILE_PX;
+    const footY = (npc.y + 0.92) * TILE_PX;
+    if (
+      centerX < camX - 64 ||
+      centerX > camX + VIEWPORT_W + 64 ||
+      footY < camY - 64 ||
+      footY > camY + VIEWPORT_H + 96
+    ) {
+      continue;
+    }
+
     const spriteKey = state.factorySaved && npc.spriteSaved ? npc.spriteSaved : npc.sprite;
     const img = assets.sprites[spriteKey];
-    const scale = npc.scale ?? 0.72;
+    const scale = npc.scale ?? 0.74;
 
     entities.push({
       sortY: npc.y,
       draw: () => {
-        const centerX = (npc.x + 0.5) * TILE_PX;
-        const footY = (npc.y + 0.92) * TILE_PX;
-        // Ground drop shadow
-        ctx.fillStyle = 'rgba(12, 16, 26, 0.35)';
+        ctx.fillStyle = 'rgba(12, 16, 26, 0.36)';
         ctx.beginPath();
         ctx.ellipse(centerX, footY, 13, 5, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -139,7 +162,6 @@ export function renderGameFrame(params: RenderParams): void {
         if (img) {
           const dw = Math.round(img.width * scale);
           const dh = Math.round(img.height * scale);
-          // Reboosted elves bounce joyfully! Burned-out elves stay completely motionless ("légumes")
           const bounce =
             state.factorySaved && npc.spriteSaved
               ? Math.abs(Math.round(Math.sin(timeMs / 180 + npc.x * 2) * 4))
@@ -151,22 +173,21 @@ export function renderGameFrame(params: RenderParams): void {
   }
 
   // Player (Nicolas)
-  const nicolasKey = `nicolas_${playerDir}`;
-  const nicolasImg = assets.sprites[nicolasKey] || assets.sprites.nicolas_down;
+  const nicolasImg = assets.sprites[`nicolas_${playerDir}`] || assets.sprites.nicolas_down;
   entities.push({
     sortY: renderY + 0.05,
     draw: () => {
       const centerX = (renderX + 0.5) * TILE_PX;
       const footY = (renderY + 0.92) * TILE_PX;
-      const walkBob = isMoving ? Math.abs(Math.round(Math.sin(timeMs / 80) * 3)) : 0;
+      const walkBob = isMoving ? Math.abs(Math.round(Math.sin(timeMs / 75) * 3)) : 0;
 
-      ctx.fillStyle = 'rgba(12, 16, 26, 0.38)';
+      ctx.fillStyle = 'rgba(12, 16, 26, 0.4)';
       ctx.beginPath();
       ctx.ellipse(centerX, footY, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (nicolasImg) {
-        const scale = 0.72;
+        const scale = 0.74;
         const dw = Math.round(nicolasImg.width * scale);
         const dh = Math.round(nicolasImg.height * scale);
         ctx.drawImage(
@@ -178,17 +199,17 @@ export function renderGameFrame(params: RenderParams): void {
         );
       }
 
-      // Context bubble `[A]` above Nicolas when facing an interactable object or NPC!
-      const ahead = findInteractableAhead(
-        room,
+      // Context bubble `!` when facing an NPC, clue, or locked blast door!
+      const ahead = findWorldInteractableAhead(
+        world,
+        state,
         Math.round(renderX),
         Math.round(renderY),
-        playerDir,
-        state
+        playerDir
       );
       if (ahead && !isMoving) {
         const bx = Math.round(centerX - 11);
-        const by = Math.round(footY - 62 + Math.sin(timeMs / 220) * 2);
+        const by = Math.round(footY - 64 + Math.sin(timeMs / 220) * 2);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(bx, by, 22, 15);
         ctx.strokeStyle = '#12121a';
@@ -203,33 +224,109 @@ export function renderGameFrame(params: RenderParams): void {
   });
 
   entities.sort((a, b) => a.sortY - b.sortY);
-  for (const ent of entities) {
-    ent.draw();
+  for (const ent of entities) ent.draw();
+
+  ctx.restore();
+
+  // 5. Epilogue festive golden glow & fairy lights (screen-space)
+  if (state.factorySaved) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const pulse = 0.08 + 0.04 * Math.sin(timeMs / 400);
+    ctx.fillStyle = `rgba(255, 224, 130, ${pulse.toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEWPORT_W, VIEWPORT_H);
+    ctx.restore();
   }
 
-  // 5. Room 7 falling pixel snow (and festive confetti snow if factorySaved!)
-  if (room.ambientSnow || state.factorySaved) {
+  // 6. Ambient falling pixel snow (in Polar Dock Zone 7 OR festive snow everywhere once saved!)
+  const curZone = detectZoneAt(world, Math.round(renderX), Math.round(renderY));
+  if (curZone?.ambientSnow || state.factorySaved) {
     ctx.fillStyle = state.factorySaved ? 'rgba(255, 250, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)';
     for (const f of SNOWFLAKES) {
-      const sy = (f.y + (timeMs * 0.045 * f.speed)) % 512;
-      const sx = (f.x + Math.sin(timeMs / 900 + f.y) * 14 + timeMs * 0.01 * f.drift + 512) % 512;
+      const sy = (f.y + timeMs * 0.045 * f.speed) % VIEWPORT_H;
+      const sx =
+        (f.x + Math.sin(timeMs / 900 + f.y) * 14 + timeMs * 0.01 * f.drift + VIEWPORT_W) %
+        VIEWPORT_W;
       ctx.fillRect(Math.round(sx), Math.round(sy), f.size, f.size);
     }
   }
 
-  // 6. Expanding golden Magic Snowflake shockwave animation!
+  // 7. Golden shockwave expansion on Magic Snowflake release
   if (shockwaveProgress > 0 && shockwaveProgress < 1) {
     ctx.save();
-    const radius = shockwaveProgress * 420;
+    const radius = shockwaveProgress * 460;
     const alpha = 1 - shockwaveProgress;
     ctx.strokeStyle = `rgba(255, 235, 130, ${alpha.toFixed(3)})`;
     ctx.lineWidth = 14 * (1 - shockwaveProgress * 0.5);
     ctx.beginPath();
-    ctx.arc(256, 290, radius, 0, Math.PI * 2);
+    ctx.arc(VIEWPORT_W / 2, VIEWPORT_H / 2, radius, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.65).toFixed(3)})`;
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.6).toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEWPORT_W, VIEWPORT_H);
     ctx.restore();
   }
+
+  // 8. LIVE AMONG-US-STYLE CORNER MINI-MAP RADAR (top-right!)
+  drawCornerMinimap(ctx, world, state, renderX, renderY, timeMs);
+}
+
+function drawCornerMinimap(
+  ctx: CanvasRenderingContext2D,
+  world: WorldDef,
+  state: GameState,
+  px: number,
+  py: number,
+  timeMs: number
+): void {
+  const mw = 136;
+  const mh = 118;
+  const ox = VIEWPORT_W - mw - 10;
+  const oy = 10;
+  const sx = (mw - 12) / world.cols;
+  const sy = (mh - 24) / world.rows;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 14, 24, 0.82)';
+  ctx.fillRect(ox, oy, mw, mh);
+  ctx.strokeStyle = '#6e88b8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(ox, oy, mw, mh);
+
+  // Draw corridors
+  ctx.fillStyle = '#4b5a78';
+  for (const c of world.corridors) {
+    ctx.fillRect(
+      ox + 6 + c.x * sx,
+      oy + 6 + c.y * sy,
+      Math.max(2, c.w * sx),
+      Math.max(2, c.h * sy)
+    );
+  }
+
+  // Draw all 8 irregular zones (visited = bright zone color, unvisited = dim blueprint silhouette)
+  for (const z of world.zones) {
+    const visited = state.visitedRooms.includes(z.id);
+    ctx.fillStyle = visited ? z.color : 'rgba(62, 76, 102, 0.55)';
+    for (const r of z.rects) {
+      ctx.fillRect(ox + 6 + r.x * sx, oy + 6 + r.y * sy, r.w * sx, r.h * sy);
+    }
+  }
+
+  // Draw blast doors (red = locked, green = open)
+  for (const d of world.doors) {
+    ctx.fillStyle = isDoorLocked(d, state.flags) ? '#ff4d5a' : '#4de896';
+    ctx.fillRect(ox + 6 + d.x * sx, oy + 6 + d.y * sy, Math.max(3, d.w * sx), Math.max(3, d.h * sy));
+  }
+
+  // Live pulsing player marker (Nicolas!)
+  const pulse = Math.floor(timeMs / 320) % 2 === 0;
+  ctx.fillStyle = pulse ? '#ffffff' : '#ffe066';
+  ctx.fillRect(Math.round(ox + 6 + px * sx - 2), Math.round(oy + 6 + py * sy - 2), 5, 5);
+
+  // Tiny legend `[M] CARTE`
+  ctx.fillStyle = '#d6e6ff';
+  ctx.font = '7px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('[M] CARTE', ox + mw / 2, oy + mh - 5);
+  ctx.restore();
 }

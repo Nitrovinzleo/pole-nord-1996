@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getContextualHint } from '../ai/geminiHelper';
 import { chiptune } from '../audio/chiptune';
 import { ITEMS } from '../data/items';
-import { ROOM_ORDER, ROOMS } from '../data/rooms';
+import { WORLD } from '../data/worldData';
 import { DEFAULT_KEY_BINDINGS, formatKeyCode, matchKeyAction } from '../engine/input';
 import { GameSettings, GameState, KeyAction, TextSpeed } from '../engine/types';
 
@@ -11,6 +11,7 @@ interface PauseMenuProps {
   settings: GameSettings;
   onUpdateSettings: (next: GameSettings) => void;
   onSave: () => Promise<void>;
+  onOpenMap: () => void;
   onClose: () => void;
   onReturnTitle: () => void;
   onQuitApp: () => void;
@@ -34,6 +35,7 @@ const REMAP_ACTIONS: Array<{ action: KeyAction; label: string }> = [
   { action: 'right', label: 'Droite' },
   { action: 'confirm', label: 'Bouton A (Interagir)' },
   { action: 'cancel', label: 'Bouton B / Pause' },
+  { action: 'map', label: 'Carte Usine (Among Us)' },
 ];
 
 const TEXT_SPEEDS: TextSpeed[] = ['slow', 'normal', 'fast'];
@@ -48,6 +50,7 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
   settings,
   onUpdateSettings,
   onSave,
+  onOpenMap,
   onClose,
   onReturnTitle,
   onQuitApp,
@@ -107,6 +110,8 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
           const chosen = MAIN_ENTRIES[mainIdx].id;
           if (chosen === 'sauver') {
             onSave();
+          } else if (chosen === 'plan') {
+            onOpenMap();
           } else {
             setListIdx(0);
             setOptIdx(0);
@@ -383,17 +388,16 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
         {tab === 'plan' && (
           <>
             <div className="subpanel-title">
-              <span>PLAN DE L&apos;USINE (8 SALLES)</span>
+              <span>PLAN DE L&apos;USINE (8 ZONES)</span>
               <span>[ÉCHAP]</span>
             </div>
             <div className="subpanel-body">
-              {ROOM_ORDER.map((rid) => {
-                const rm = ROOMS[rid];
-                const isHere = state.currentRoom === rid;
-                const visited = state.visitedRooms.includes(rid);
+              {WORLD.zones.map((rm) => {
+                const isHere = state.currentRoom === rm.id;
+                const visited = state.visitedRooms.includes(rm.id);
                 return (
                   <div
-                    key={rid}
+                    key={rm.id}
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
