@@ -30,6 +30,7 @@ L'exécutable généré se trouve dans `release/Pole-Nord-1996-Portable.exe`.
 | :--- | :--- |
 | **Déplacer / Naviguer** | `Z Q S D` ou `↑ ↓ ← →` |
 | **Interagir / Valider (Bouton A)** | `Entrée` ou `Espace` |
+| **Carte Architecturale Usine (façon Among Us)** | `M` ou `Tab` |
 | **Menu Pause / Retour (Bouton B)** | `Échap` *(+ `Retour arrière`)* |
 
 ## 📂 Découpage Modulaire du Projet

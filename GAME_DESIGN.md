@@ -94,9 +94,9 @@
 
 ---
 
-## 6. Architecture & Parcours des 8 Salles
+## 6. Architecture & Méga-Carte Interconnectée façon Among Us (`84 × 72` tuiles)
 
-**Structure validée** : Parcours progressif salle par salle (**Salle 1 → Salle 8**), chaque salle débloquant la suivante, avec **retour arrière libre** à tout moment pour revisiter les zones réveillées et revenir au Portail de sortie.
+**Structure validée (v2 — Méga-Carte Among Us)** : **Une seule immense usine interconnectée sans coupure** avec **caméra scrollable qui suit Nicolas**, **8 zones aux formes et tailles radicalement différentes** (Octogone, Aile panoramique en L, Aile verticale en T, Labyrinthe RH, Clinique arrondie, Hangar panoramique géant, Clairière polaire organique, Réacteur octogonal du Flocon) reliées par de **vrais couloirs avec portes blindées physiques** (Nord, Sud, Est, Ouest) + **Carte Blueprint interactive (touche `M`)** affichant la position en direct de Nicolas et l'état des portes !
 
 ```
 [Salle 1 : Hall & Portail Gelé]
