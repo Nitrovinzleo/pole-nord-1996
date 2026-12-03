@@ -4,24 +4,27 @@ from PIL import Image, ImageDraw
 
 ARTIFACT_DIR = r"C:\Users\vhoeb\.gemini\antigravity\brain\9d4ff979-4766-4d6d-86b3-126d46254469"
 OUT_DIR = r"c:\Users\vhoeb\Desktop\Code perso\escape game\public\assets\props"
-VERIFY_PATH = os.path.join(ARTIFACT_DIR, "scratch", "verify_props_cutout.png")
+VERIFY_PATH = os.path.join(ARTIFACT_DIR, "scratch", "verify_props_ortho_cutout.png")
 
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(VERIFY_PATH), exist_ok=True)
 
-SHEETS = [
+# Only extract the 10 newly regenerated STRICTLY ORTHOGRAPHIC 0-degree front-facing top-down props!
+# (The other 6 — portal, mailbags, healing_counter, igloo, pine_tree, snowflake_cylinder — are already
+# pure front-facing top-down PNGs in public/assets/props/.)
+NEW_SHEETS = [
     (
-        os.path.join(ARTIFACT_DIR, "furniture_props_sprite_sheet_1796260711730.jpg"),
+        os.path.join(ARTIFACT_DIR, "rpg_furniture_sprites_3x2_1796261584547.jpg"),
         [
-            ["portal", "workbench", "bunk_bed", "coffee_counter"],
-            ["filing_cabinet", "mailbags", "photocopier", "computer_desk"],
+            ["workbench", "bunk_bed", "coffee_counter"],
+            ["filing_cabinet", "photocopier", "computer_desk"],
         ],
     ),
     (
-        os.path.join(ARTIFACT_DIR, "special_props_landmarks_sheet_1796260712213.jpg"),
+        os.path.join(ARTIFACT_DIR, "special_props_sprite_sheet_2x2_1796261583410.jpg"),
         [
-            ["healing_counter", "clinic_bed", "sleigh", "bike_generator"],
-            ["hay_pen", "igloo", "pine_tree", "snowflake_cylinder"],
+            ["clinic_bed", "sleigh"],
+            ["bike_generator", "hay_pen"],
         ],
     ),
 ]
@@ -31,13 +34,11 @@ def is_bg_white(r: int, g: int, b: int, thresh: int = 232) -> bool:
     return r >= thresh and g >= thresh and b >= thresh and (max(r, g, b) - min(r, g, b)) <= 24
 
 
-def find_split_cuts(img: Image.Image, expected_rows: int = 2, expected_cols: int = 4):
-    """Find true white-gap horizontal & vertical split coordinates by scanning non-white pixel density."""
+def find_split_cuts(img: Image.Image, expected_rows: int, expected_cols: int):
     rgb = img.convert("RGB")
     w, h = rgb.size
     px = rgb.load()
 
-    # Horizontal density per y
     row_density = []
     for y in range(h):
         cnt = 0
@@ -47,11 +48,9 @@ def find_split_cuts(img: Image.Image, expected_rows: int = 2, expected_cols: int
                 cnt += 1
         row_density.append(cnt)
 
-    # Find best row split near middle (35%..65% of h)
     best_y = h // 2
     min_d = 10**9
     for y in range(int(h * 0.35), int(h * 0.65)):
-        # Use 5-row window to pick center of white valley
         d = sum(row_density[max(0, y - 2): min(h, y + 3)])
         if d < min_d:
             min_d = d
@@ -61,7 +60,6 @@ def find_split_cuts(img: Image.Image, expected_rows: int = 2, expected_cols: int
     cells_boxes = []
 
     for ry0, ry1 in row_bands:
-        # Column density inside this row band
         col_density = []
         for x in range(w):
             cnt = 0
@@ -71,15 +69,11 @@ def find_split_cuts(img: Image.Image, expected_rows: int = 2, expected_cols: int
                     cnt += 1
             col_density.append(cnt)
 
-        # Find contiguous non-empty horizontal segments (dilate small gaps <= 18px so IV stand stays with bed!)
-        # Wait: let's check distance between IV stand and clinic bed vs gap between adjacent objects!
-        # Better: find the 3 deepest zero-density valleys around 1/4, 2/4, 3/4 (within +-12% of width)
         cuts = [0]
         for k in range(1, expected_cols):
             approx = int(w * k / expected_cols)
-            search_lo = max(cuts[-1] + int(w * 0.14), approx - int(w * 0.11))
-            search_hi = min(w - int(w * 0.14), approx + int(w * 0.11))
-            # Find widest run of zero-density columns in [search_lo, search_hi]
+            search_lo = max(cuts[-1] + int(w * 0.14), approx - int(w * 0.12))
+            search_hi = min(w - int(w * 0.14), approx + int(w * 0.12))
             best_run_mid = approx
             best_run_len = -1
             cur_start = None
@@ -99,15 +93,11 @@ def find_split_cuts(img: Image.Image, expected_rows: int = 2, expected_cols: int
                 if run_len > best_run_len:
                     best_run_len = run_len
                     best_run_mid = (cur_start + search_hi) // 2
-
             if best_run_len < 0:
-                # Fallback to min-density column
                 best_run_mid = min(range(search_lo, search_hi), key=lambda x: col_density[x])
             cuts.append(best_run_mid)
         cuts.append(w)
-        row_boxes = [(cuts[i], ry0, cuts[i + 1], ry1) for i in range(expected_cols)]
-        cells_boxes.append(row_boxes)
-
+        cells_boxes.append([(cuts[i], ry0, cuts[i + 1], ry1) for i in range(expected_cols)])
     return cells_boxes
 
 
@@ -143,7 +133,6 @@ def extract_cell(cell: Image.Image) -> Image.Image:
                     visited[ny][nx] = True
                     q.append((nx, ny))
 
-    # Anti-halo 1px fringe cleanup
     fringe = []
     for y in range(h):
         for x in range(w):
@@ -158,7 +147,6 @@ def extract_cell(cell: Image.Image) -> Image.Image:
                 fringe.append((x, y))
     for x, y in fringe:
         px[x, y] = (0, 0, 0, 0)
-
     return rgba
 
 
@@ -205,61 +193,64 @@ def clear_trapped_pure_white(rgba: Image.Image, thresh: int = 244, min_pixels: i
     return rgba
 
 
-OPEN_FRAME_PROPS = {"bunk_bed", "sleigh", "bike_generator", "hay_pen", "computer_desk"}
+# Props with open frames/rails/loops where trapped pure-white is empty background
+OPEN_FRAME_PROPS = {"bunk_bed", "sleigh", "bike_generator", "hay_pen", "computer_desk", "coffee_counter"}
 
 
 def main():
-    extracted = []
-    for sheet_path, grid in SHEETS:
+    for sheet_path, grid in NEW_SHEETS:
         img = Image.open(sheet_path)
-        boxes = find_split_cuts(img, 2, 4)
+        boxes = find_split_cuts(img, len(grid), len(grid[0]))
         print(f"Sheet {os.path.basename(sheet_path)} boxes: {boxes}")
         for r_idx, row in enumerate(grid):
             for c_idx, name in enumerate(row):
-                box = boxes[r_idx][c_idx]
-                cell = img.crop(box)
+                cell = img.crop(boxes[r_idx][c_idx])
                 cut = extract_cell(cell)
                 if name in OPEN_FRAME_PROPS:
-                    cut = clear_trapped_pure_white(cut, thresh=245, min_pixels=6)
+                    cut = clear_trapped_pure_white(cut, thresh=244, min_pixels=6)
                 elif name == "clinic_bed":
+                    # Protect white pillow on left side (x=[0.06..0.28]*w, y=[0.30..0.72]*h), clear rails & IV holes!
                     w, h = cut.size
                     px = cut.load()
-                    # Protect pillow area around upper-center-right of bed (before IV stand)
                     saved = {}
-                    for py in range(int(h * 0.14), int(h * 0.46)):
-                        for px_i in range(int(w * 0.38), int(w * 0.70)):
+                    for py in range(int(h * 0.28), int(h * 0.74)):
+                        for px_i in range(int(w * 0.06), int(w * 0.28)):
                             saved[(px_i, py)] = px[px_i, py]
-                    cut = clear_trapped_pure_white(cut, thresh=245, min_pixels=6)
+                    cut = clear_trapped_pure_white(cut, thresh=244, min_pixels=6)
                     for (px_i, py), val in saved.items():
                         px[px_i, py] = val
 
                 bbox = cut.getbbox()
                 if bbox:
-                    bx0 = max(0, bbox[0] - 2)
-                    by0 = max(0, bbox[1] - 2)
-                    bx1 = min(cut.width, bbox[2] + 2)
-                    by1 = min(cut.height, bbox[3] + 2)
-                    cut = cut.crop((bx0, by0, bx1, by1))
-
+                    cut = cut.crop((
+                        max(0, bbox[0] - 2),
+                        max(0, bbox[1] - 2),
+                        min(cut.width, bbox[2] + 2),
+                        min(cut.height, bbox[3] + 2),
+                    ))
                 out_path = os.path.join(OUT_DIR, f"{name}.png")
                 cut.save(out_path)
-                extracted.append((name, cut))
                 print(f"Saved {name}.png -> {cut.size}")
 
+    # Verify ALL 16 props together on one 4x4 checkerboard sheet!
+    all_names = [
+        "portal", "workbench", "bunk_bed", "coffee_counter",
+        "filing_cabinet", "mailbags", "photocopier", "computer_desk",
+        "healing_counter", "clinic_bed", "sleigh", "bike_generator",
+        "hay_pen", "igloo", "pine_tree", "snowflake_cylinder",
+    ]
     tile_w, tile_h = 220, 220
-    cols, rows = 4, 4
-    sheet_out = Image.new("RGBA", (cols * tile_w, rows * tile_h), (40, 44, 56, 255))
+    sheet_out = Image.new("RGBA", (4 * tile_w, 4 * tile_h), (40, 44, 56, 255))
     draw = ImageDraw.Draw(sheet_out)
-    for y in range(0, rows * tile_h, 16):
-        for x in range(0, cols * tile_w, 16):
+    for y in range(0, 4 * tile_h, 16):
+        for x in range(0, 4 * tile_w, 16):
             if ((x // 16) + (y // 16)) % 2 == 0:
                 draw.rectangle([x, y, x + 15, y + 15], fill=(56, 62, 78, 255))
 
-    for idx, (name, spr) in enumerate(extracted):
-        c = idx % cols
-        r = idx // cols
-        cx = c * tile_w
-        cy = r * tile_h
+    for idx, name in enumerate(all_names):
+        spr = Image.open(os.path.join(OUT_DIR, f"{name}.png")).convert("RGBA")
+        cx = (idx % 4) * tile_w
+        cy = (idx // 4) * tile_h
         scale = min(180 / spr.width, 168 / spr.height)
         nw = max(1, int(spr.width * scale))
         nh = max(1, int(spr.height * scale))

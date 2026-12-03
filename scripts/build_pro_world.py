@@ -738,72 +738,71 @@ def stamp_prop(
 # Giant cracked frozen teleporter pad in exact center (x=36..41, y=62..66)
 stamp_prop("portal", 36.2, 61.8, 5.6, solid_rect=(37, 63, 4, 3), fg_top_frac=0.0, shadow=False)
 # Symmetrical filing cabinets tucked cleanly in NW & NE corners (clear of doorway x=38..39!)
-stamp_prop("filing_cabinet", 31.1, 57.6, 1.5, solid_rect=(31, 59, 2, 1), fg_top_frac=0.22)
-stamp_prop("filing_cabinet", 45.4, 57.6, 1.5, solid_rect=(45, 59, 2, 1), fg_top_frac=0.22)
+stamp_prop("filing_cabinet", 31.2, 57.1, 1.35, solid_rect=(31, 59, 2, 1), fg_top_frac=0.22)
+stamp_prop("filing_cabinet", 45.4, 57.1, 1.35, solid_rect=(45, 59, 2, 1), fg_top_frac=0.22)
 
 
-# --- ZONE 2: Atelier Jouets (5 IDENTICAL Mahogany Workbenches! Zero style clash!) ---
+# --- ZONE 2: Atelier Jouets (5 IDENTICAL Straight Front-Facing Mahogany Workbenches!) ---
 # 2x2 grid in Main Workshop leaving wide horizontal corridor aisle at y=46..47 & vertical aisle at x=33..38!
-stamp_prop("workbench", 27.0, 43.2, 4.4, solid_rect=(27, 44, 4, 2), fg_top_frac=0.26)
-stamp_prop("workbench", 39.2, 43.2, 4.4, solid_rect=(39, 44, 4, 2), fg_top_frac=0.26)
-stamp_prop("workbench", 27.0, 47.9, 4.4, solid_rect=(27, 49, 4, 2), fg_top_frac=0.26)
-stamp_prop("workbench", 39.2, 47.9, 4.4, solid_rect=(39, 49, 4, 2), fg_top_frac=0.26)
+stamp_prop("workbench", 27.0, 43.6, 4.0, solid_rect=(27, 44, 4, 2), fg_top_frac=0.24)
+stamp_prop("workbench", 39.2, 43.6, 4.0, solid_rect=(39, 44, 4, 2), fg_top_frac=0.24)
+stamp_prop("workbench", 27.0, 48.5, 4.0, solid_rect=(27, 49, 4, 2), fg_top_frac=0.24)
+stamp_prop("workbench", 39.2, 48.5, 4.0, solid_rect=(39, 49, 4, 2), fg_top_frac=0.24)
 # 5th IDENTICAL workbench in East Supervisor Wing!
-stamp_prop("workbench", 46.6, 47.5, 4.4, solid_rect=(47, 48, 4, 2), fg_top_frac=0.26)
+stamp_prop("workbench", 46.8, 47.9, 4.0, solid_rect=(47, 48, 4, 2), fg_top_frac=0.24)
 # Filing cabinet in NE corner of East Wing
-stamp_prop("filing_cabinet", 51.2, 43.0, 1.5, solid_rect=(51, 44, 2, 2), fg_top_frac=0.22)
+stamp_prop("filing_cabinet", 51.3, 42.6, 1.35, solid_rect=(51, 44, 2, 2), fg_top_frac=0.22)
 
 
-# --- ZONE 3: Salle de Pause & Dortoir (6 IDENTICAL Bunk Beds + Leaking Coffee Counter!) ---
+# --- ZONE 3: Salle de Pause & Dortoir (5 IDENTICAL Front-Facing Bunk Beds + Leaking Coffee Counter!) ---
 # Leaking coffee machine cabinet centered against North wall (clear of NE doorway x=15..16!)
-stamp_prop("coffee_counter", 9.4, 40.6, 2.7, solid_rect=(10, 42, 2, 2), fg_top_frac=0.22)
-# 6 IDENTICAL olive-green bunk beds cleanly placed along West & East walls — ZERO blocking doorways!
-# Upper West wall (2 bunks)
-stamp_prop("bunk_bed", 4.1, 41.8, 2.9, solid_rect=(4, 43, 3, 2), fg_top_frac=0.35)
-stamp_prop("bunk_bed", 4.1, 46.8, 2.9, solid_rect=(4, 48, 3, 2), fg_top_frac=0.35)
+stamp_prop("coffee_counter", 9.95, 40.9, 2.1, solid_rect=(10, 42, 2, 2), fg_top_frac=0.20, shadow=False)
+# 5 IDENTICAL front-facing olive-green bunk beds cleanly placed along West & East walls — ZERO blocking doorways!
+stamp_prop("bunk_bed", 4.1, 42.1, 2.8, solid_rect=(4, 43, 3, 2), fg_top_frac=0.32)
+stamp_prop("bunk_bed", 4.1, 47.1, 2.8, solid_rect=(4, 48, 3, 2), fg_top_frac=0.32)
 # Upper East wall (1 bunk BELOW East doorway y=46..47! Keeps y=43..47 completely open!)
-stamp_prop("bunk_bed", 15.9, 48.2, 2.9, solid_rect=(16, 49, 3, 2), fg_top_frac=0.35, flip_x=True)
+stamp_prop("bunk_bed", 16.0, 48.1, 2.8, solid_rect=(16, 49, 3, 2), fg_top_frac=0.32, flip_x=True)
 # Lower T-Alcove (2 bunks: SW & SE!)
-stamp_prop("bunk_bed", 6.2, 53.0, 2.9, solid_rect=(6, 54, 3, 3), fg_top_frac=0.35)
-stamp_prop("bunk_bed", 13.9, 53.0, 2.9, solid_rect=(14, 54, 3, 3), fg_top_frac=0.35, flip_x=True)
+stamp_prop("bunk_bed", 6.1, 53.6, 2.8, solid_rect=(6, 54, 3, 3), fg_top_frac=0.32)
+stamp_prop("bunk_bed", 14.1, 53.6, 2.8, solid_rect=(14, 54, 3, 3), fg_top_frac=0.32, flip_x=True)
 
 
-# --- ZONE 4: Bureaux RH & 8 Milliards de Lettres (Unified Filing Cabinets, Mailbags, Photocopier, CRT Desk) ---
+# --- ZONE 4: Bureaux RH & 8 Milliards de Lettres (Front-Facing Cabinets, Mailbags, Photocopier, CRT Desk) ---
 # Symmetrical metallic filing cabinets along North wall (never sliced!)
-for fx_c in (9.2, 10.9, 15.8, 21.8, 23.5):
-    stamp_prop("filing_cabinet", fx_c, 19.6, 1.5, solid_rect=(int(fx_c), 21, 2, 2), fg_top_frac=0.22)
+for fx_c in (9.2, 10.7, 15.8, 22.0, 23.6):
+    stamp_prop("filing_cabinet", fx_c, 19.6, 1.35, solid_rect=(int(fx_c), 21, 2, 2), fg_top_frac=0.22)
 # Overflowing Santa mailbags — IDENTICAL model in BOTH West Mailbag Annex and main office!
-stamp_prop("mailbags", 4.4, 22.0, 3.2, solid_rect=(4, 23, 3, 2), fg_top_frac=0.22)
+stamp_prop("mailbags", 4.4, 22.2, 3.2, solid_rect=(4, 23, 3, 2), fg_top_frac=0.22)
 stamp_prop("mailbags", 4.4, 28.6, 3.2, solid_rect=(4, 29, 3, 2), fg_top_frac=0.22)
 stamp_prop("mailbags", 10.2, 23.8, 3.0, solid_rect=(10, 24, 3, 2), fg_top_frac=0.22)
 # Jammed 1996 beige photocopier island in central hall (wide walking aisles all around!)
-stamp_prop("photocopier", 16.4, 24.4, 2.8, solid_rect=(16, 25, 3, 2), fg_top_frac=0.26)
+stamp_prop("photocopier", 16.2, 24.1, 2.5, solid_rect=(16, 25, 3, 2), fg_top_frac=0.24)
 # Solange Folichon's Vintage 1996 CRT Computer Desk — tucked cleanly in SE corner (y=30..33),
 # COMPLETELY BELOW East doorway y=28..29!
-stamp_prop("computer_desk", 21.6, 30.2, 3.3, solid_rect=(22, 31, 3, 2), fg_top_frac=0.26)
-# Extra filing cabinets on lower-left wall
-stamp_prop("filing_cabinet", 9.3, 30.2, 1.5, solid_rect=(9, 31, 2, 2), fg_top_frac=0.22)
+stamp_prop("computer_desk", 22.0, 29.9, 3.0, solid_rect=(22, 31, 3, 2), fg_top_frac=0.24)
+# Extra filing cabinet on lower-left wall
+stamp_prop("filing_cabinet", 9.3, 29.9, 1.35, solid_rect=(9, 31, 2, 2), fg_top_frac=0.22)
 
 
-# --- ZONE 5: Infirmerie Corporate (Healing Machine Counter + 2 Symmetrical Clinic Beds) ---
+# --- ZONE 5: Infirmerie Corporate (Healing Machine Counter + 2 Symmetrical Front-Facing Clinic Beds) ---
 # Curved 6-slot snowflake healing machine counter against North wall (right of Express Door x=36..37!)
 stamp_prop("healing_counter", 40.4, 23.4, 4.2, solid_rect=(40, 25, 5, 2), fg_top_frac=0.26)
-# 2 IDENTICAL spacious Clinical Beds with IV stands cleanly placed in the South Ward (y=32..35)
+# 2 IDENTICAL spacious horizontal Clinical Beds with IV stands cleanly placed in the South Ward (y=31..35)
 # — keeping the ENTIRE horizontal cross-corridor y=28..30 100% OPEN from West door to East door!
-stamp_prop("clinic_bed", 35.6, 31.6, 4.2, solid_rect=(36, 32, 4, 3), fg_top_frac=0.28)
-stamp_prop("clinic_bed", 46.0, 31.6, 4.2, solid_rect=(46, 32, 4, 3), fg_top_frac=0.28, flip_x=True)
+stamp_prop("clinic_bed", 35.8, 31.4, 3.9, solid_rect=(36, 32, 4, 3), fg_top_frac=0.26)
+stamp_prop("clinic_bed", 46.2, 31.4, 3.9, solid_rect=(46, 32, 4, 3), fg_top_frac=0.26, flip_x=True)
 # Clinical filing cabinet on South center wall
-stamp_prop("filing_cabinet", 42.2, 33.4, 1.5, solid_rect=(42, 34, 2, 2), fg_top_frac=0.22)
+stamp_prop("filing_cabinet", 42.3, 33.0, 1.35, solid_rect=(42, 34, 2, 2), fg_top_frac=0.22)
 
 
-# --- ZONE 6: Hangar des Traîneaux & Écurie de Randolf (Full Unclipped Sleigh + Bike + 2 Identical Hay Pens) ---
+# --- ZONE 6: Hangar des Traîneaux & Écurie de Randolf (Straight Front-Top Sleigh + Bike + 2 Hay Pens) ---
 # Exercise-bike generator directly below the 5-fuse cables (x=58..60, y=31..34) — COMPLETELY BELOW West door y=28..29!
-stamp_prop("bike_generator", 58.2, 31.0, 2.8, solid_rect=(58, 32, 3, 2), fg_top_frac=0.26)
-# Giant ornate Red & Gold Sleigh — 100% UNCLIPPED, proudly centered in the launch bay!
-stamp_prop("sleigh", 66.4, 31.6, 6.2, solid_rect=(67, 33, 5, 4), fg_top_frac=0.28)
-# 2 IDENTICAL Wooden Hay Bale Pens: one in SW bay, one in East Stable Bay!
-stamp_prop("hay_pen", 57.6, 36.2, 3.8, solid_rect=(58, 37, 3, 3), fg_top_frac=0.24)
-stamp_prop("hay_pen", 76.2, 35.4, 3.8, solid_rect=(76, 36, 4, 3), fg_top_frac=0.24)
+stamp_prop("bike_generator", 58.1, 30.8, 2.7, solid_rect=(58, 32, 3, 2), fg_top_frac=0.24)
+# Giant ornate Red & Gold Sleigh — 100% UNCLIPPED, strictly horizontal front-top-down inside launch bay!
+stamp_prop("sleigh", 66.3, 32.5, 6.4, solid_rect=(67, 33, 5, 4), fg_top_frac=0.26)
+# 2 IDENTICAL Rectangular Wooden Hay Bale Pens: one in SW bay, one in East Stable Bay!
+stamp_prop("hay_pen", 57.8, 36.5, 3.4, solid_rect=(58, 37, 3, 3), fg_top_frac=0.22)
+stamp_prop("hay_pen", 76.3, 35.8, 3.4, solid_rect=(76, 36, 4, 3), fg_top_frac=0.22)
 
 
 # --- ZONE 7: Quai Polaire Extérieur (Cozy Igloo + Ring of IDENTICAL Snow-Covered Pine Trees!) ---
@@ -825,13 +824,13 @@ for px_p, py_p, srect in PINE_SPOTS:
 
 # --- ZONE 8: Conseil des Anciens & Cœur du Flocon Magique ---
 # Symmetrical metallic archive cabinets flanking North wall (leaving Executive Desk & KPI chart prominent!)
-for fx_c in (28.0, 29.7, 31.4, 41.8, 43.5, 45.2):
-    stamp_prop("filing_cabinet", fx_c, 3.6, 1.5, solid_rect=(int(fx_c), 5, 2, 2), fg_top_frac=0.22)
+for fx_c in (28.0, 29.6, 31.2, 42.0, 43.6, 45.2):
+    stamp_prop("filing_cabinet", fx_c, 3.6, 1.35, solid_rect=(int(fx_c), 5, 2, 2), fg_top_frac=0.22)
 # Symmetrical mid-chamber archive rows (keeping East doorway y=15..16 and South Express door x=36..37 100% OPEN!)
-for fx_c in (28.0, 29.7):
-    stamp_prop("filing_cabinet", fx_c, 10.2, 1.5, solid_rect=(int(fx_c), 11, 2, 2), fg_top_frac=0.22)
-for fx_c in (43.5, 45.2):
-    stamp_prop("filing_cabinet", fx_c, 9.6, 1.5, solid_rect=(int(fx_c), 11, 2, 2), fg_top_frac=0.22)
+for fx_c in (28.0, 29.6):
+    stamp_prop("filing_cabinet", fx_c, 10.0, 1.35, solid_rect=(int(fx_c), 11, 2, 2), fg_top_frac=0.22)
+for fx_c in (43.6, 45.2):
+    stamp_prop("filing_cabinet", fx_c, 9.6, 1.35, solid_rect=(int(fx_c), 11, 2, 2), fg_top_frac=0.22)
 # THE GRAND CENTERPIECE: Giant Glowing Magic Snowflake inside Glass Cylinder!
 stamp_prop("snowflake_cylinder", 35.4, 8.8, 3.2, solid_rect=(36, 11, 2, 3), fg_top_frac=0.38)
 
