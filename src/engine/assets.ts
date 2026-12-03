@@ -1,5 +1,6 @@
 export interface LoadedAssets {
-  worldMap: HTMLImageElement;
+  worldBg: HTMLImageElement;
+  worldFg: HTMLImageElement;
   sprites: Record<string, HTMLImageElement>;
   portraits: Record<string, string>;
 }
@@ -53,8 +54,9 @@ export async function preloadAssets(): Promise<LoadedAssets> {
   const sprites: Record<string, HTMLImageElement> = {};
   const portraits: Record<string, string> = {};
 
-  const [worldMap] = await Promise.all([
-    loadImage('./assets/world_map.png'),
+  const [worldBg, worldFg] = await Promise.all([
+    loadImage('./assets/world_bg.png'),
+    loadImage('./assets/world_fg.png'),
     ...SPRITE_KEYS.map(async (k) => {
       sprites[k] = await loadImage(`./assets/sprites/${k}.png`);
     }),
@@ -64,5 +66,5 @@ export async function preloadAssets(): Promise<LoadedAssets> {
     portraits[k] = `./assets/portraits/${k}.png`;
   }
 
-  return { worldMap, sprites, portraits };
+  return { worldBg, worldFg, sprites, portraits };
 }

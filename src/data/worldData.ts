@@ -1,123 +1,8 @@
 import { CorridorRect, RoomHotspot, RoomNpc, WorldDef, WorldDoor, ZoneDef } from '../engine/types';
+import { GENERATED_COLS, GENERATED_GRID, GENERATED_ROWS } from './generatedGrid';
 
-const COLS = 84;
-const ROWS = 72;
-
-/**
- * Pixel-exact collision grid calibrated directly against world_map.png (qa_grid_south & qa_grid_north).
- * Every wall, pipe, filing cabinet, conveyor belt, workbench, stool, bunk bed, coffee counter,
- * photocopier, clinic bed, sleigh, bike, hay bale, igloo, pine tree, snowman, desk, and Snowflake
- * cylinder is solid '#' so Nicolas can never clip through walls or furniture.
- */
-function buildCollisionGrid(): string[] {
-  const g: string[][] = Array.from({ length: ROWS }, () => Array(COLS).fill('#'));
-
-  const fillRect = (x: number, y: number, w: number, h: number, ch: string) => {
-    for (let yy = y; yy < y + h; yy++) {
-      for (let xx = x; xx < x + w; xx++) {
-        if (yy >= 0 && yy < ROWS && xx >= 0 && xx < COLS) {
-          g[yy][xx] = ch;
-        }
-      }
-    }
-  };
-
-  // === ZONE 1: Hall & Portail Gelé (Octagon: walls/pipes y=56..60, pure ice floor y=61..67!) ===
-  fillRect(31, 61, 16, 7, '.');
-  fillRect(31, 61, 1, 1, '#'); // left frosted snowdrift edge
-  fillRect(46, 61, 1, 1, '#'); // right frosted snowdrift edge
-  fillRect(36, 63, 6, 4, '#'); // Cracked circular portal centerpiece
-
-  // === ZONE 2: Atelier Jouets (Main 20x15 + East Supervisor Wing 10x12) ===
-  // Top wall & conveyor belt (y=39..43) stay SOLID '#'
-  fillRect(26, 44, 18, 8, '.'); // Main workshop floor (y=44..51)
-  fillRect(27, 45, 6, 2, '#');  // Bench NW
-  fillRect(29, 47, 2, 1, '#');  // Stool NW
-  fillRect(37, 45, 6, 2, '#');  // Bench NE
-  fillRect(39, 47, 2, 1, '#');  // Stool NE
-  fillRect(27, 48, 6, 2, '#');  // Bench SW
-  fillRect(27, 50, 5, 1, '#');  // Stools SW
-  fillRect(37, 48, 6, 2, '#');  // Bench SE
-  fillRect(37, 50, 5, 1, '#');  // Stools SE
-
-  // East Supervisor Wing (wall & belt y=42..44 stay SOLID '#')
-  fillRect(44, 45, 9, 8, '.');  // East wing walkable floor (y=45..52)
-  fillRect(46, 49, 5, 2, '#');  // Cutout mahogany workbench
-  fillRect(48, 51, 1, 1, '#');  // Cutout stool
-
-  // === ZONE 3: Salle de Pause & Dortoir (Upper Breakroom + Lower T-Alcove) ===
-  // Top wall & posters (y=39..42) and side bunks (x=3..5, x=16..18) stay SOLID '#'
-  fillRect(6, 43, 10, 9, '.');  // Upper breakroom floor (y=43..51)
-  fillRect(9, 43, 4, 1, '#');   // Coffee counter front
-  fillRect(9, 45, 4, 4, '#');   // Central mug table + stools
-  // Lower T-Alcove (bunks x=5..7 & x=14..16 stay SOLID '#')
-  fillRect(8, 52, 6, 6, '.');   // Central dorm aisle (y=52..57)
-
-  // === ZONE 4: Bureaux RH & Archives (Main Hall + West Mailbag Annex) ===
-  // Top cabinets & mailbags (y=18..22) stay SOLID '#'
-  fillRect(14, 23, 7, 11, '.'); // Central main vertical hall (x=14..20, y=23..33)
-  fillRect(11, 23, 15, 1, '.'); // Upper cross aisle below mailbags
-  fillRect(14, 28, 12, 2, '.'); // Mid cross aisle (connects straight to Corridor 4->5!)
-  fillRect(21, 32, 5, 2, '.');  // Lower aisle below Solange's desk
-  fillRect(16, 25, 3, 3, '#');  // Jammed photocopier island
-  // West Mailbag Annex (mailbags y=20..24 stay SOLID '#')
-  fillRect(4, 25, 5, 7, '.');   // West annex walkable floor
-  fillRect(8, 27, 6, 3, '.');   // Clean opening between West Annex and Main Hall
-
-  // === ZONE 5: Infirmerie Corporate (Rounded Clinic) ===
-  // Back wall & medical boards (y=22..25) stay SOLID '#'
-  fillRect(36, 26, 14, 10, '.'); // Clinic floor (y=26..35)
-  fillRect(40, 25, 6, 3, '#');   // Curved retro healing counter (y=25..27)
-  fillRect(35, 30, 5, 2, '#');   // Bed NW
-  fillRect(35, 33, 5, 2, '#');   // Bed SW
-  fillRect(46, 30, 5, 2, '#');   // Bed NE
-  fillRect(46, 33, 5, 2, '#');   // Bed SE
-
-  // === ZONE 6: Hangar des Traîneaux & Écurie de Randolf ===
-  // Back wall, frosted garage & fuse wall (y=25..29) stay SOLID '#'
-  fillRect(57, 30, 17, 11, '.'); // Main hangar floor (y=30..40)
-  fillRect(74, 30, 7, 11, '.');  // East stable bay floor
-  fillRect(57, 30, 4, 3, '#');   // Exercise bike generator (leave x=57..60, y=30 open? Wait: bike is y=31..32!)
-  fillRect(57, 30, 4, 1, '.');   // Walkable strip right below fuse box (y=30!)
-  fillRect(57, 31, 4, 2, '#');   // Exercise bike generator
-  fillRect(56, 35, 5, 6, '#');   // West hay bales & fence
-  fillRect(66, 31, 8, 9, '#');   // Giant red sleigh & tarp
-  fillRect(76, 36, 5, 4, '#');   // East hay pen
-
-  // === ZONE 7: Quai Polaire Extérieur (Open Snowy Arctic Clearing) ===
-  // Cliffs, elevator wall (y=2..8), pine edges (x=58..60, x=77..81), bottom pines (y=20..21) stay SOLID '#'
-  fillRect(61, 9, 16, 11, '.');  // Snowy clearing floor (y=9..19)
-  fillRect(60, 7, 5, 4, '#');    // Cozy snow igloo (y=7..10)
-  fillRect(60, 16, 3, 3, '#');   // Cute pixel snowman
-  // Gleaming frozen ice-skating lake (verified 4-move puzzle!)
-  // Start (66,19) -> UP (66,13) -> RIGHT (73,13) -> DOWN (73,16) -> LEFT (69,16 KEY!) -> UP (69,10)
-  fillRect(65, 11, 11, 8, 'I');
-  g[12][66] = 'R'; // Rock A
-  g[13][74] = 'R'; // Rock B
-  g[17][73] = 'R'; // Rock C
-  g[16][68] = 'R'; // Rock D
-
-  // === ZONE 8: Conseil des Anciens & Cœur du Flocon Magique (Octagonal Reactor) ===
-  // Back wall, KPI chart & top cabinets (y=2..6) stay SOLID '#'
-  fillRect(27, 7, 20, 12, '.');  // Crimson carpet floor (y=7..18)
-  fillRect(35, 7, 6, 1, '#');    // Executive council desk
-  fillRect(26, 10, 6, 4, '#');   // Left mid filing cabinets
-  fillRect(44, 10, 4, 4, '#');   // Right mid filing cabinets
-  fillRect(35, 10, 4, 6, '#');   // Giant glowing Magic Snowflake glass cylinder
-
-  // === CONNECTING CORRIDORS (CLEAN WALL-TO-WALL PASSAGES!) ===
-  fillRect(38, 52, 2, 9, '.');   // 1 <-> 2 (Hall North door y=56..60 -> Corridor y=54..55 -> Atelier y=52..53)
-  fillRect(16, 46, 11, 2, '.');  // 2 <-> 3 (Atelier West <-> Dorm East)
-  fillRect(15, 34, 2, 9, '.');   // 3 <-> 4 (Dorm North-East y=41..42 -> Corridor y=35..40 -> RH South y=34)
-  fillRect(14, 41, 2, 2, '.');   // Clean elbow from Dorm upper floor (y=43) up into Corridor 3->4!
-  fillRect(26, 29, 10, 2, '.');  // 4 <-> 5 (RH East <-> Infirmary West)
-  fillRect(50, 29, 7, 2, '.');   // 5 <-> 6 (Infirmary East <-> Hangar West)
-  fillRect(65, 20, 3, 10, '.');  // 6 <-> 7 (Hangar Frosted Garage Bay <-> Polar Dock South)
-  fillRect(46, 15, 16, 2, '.');  // 7 <-> 8 (Polar Dock West Glass Skybridge <-> Council East)
-  fillRect(36, 19, 2, 7, '.');   // Express Epilogue Bridge (Council South <-> Infirmary North-Left)
-
-  return g.map((row) => row.join(''));
-}
+const COLS = GENERATED_COLS;
+const ROWS = GENERATED_ROWS;
 
 const ZONES: ZoneDef[] = [
   {
@@ -216,14 +101,14 @@ const ZONES: ZoneDef[] = [
 ];
 
 const CORRIDORS: CorridorRect[] = [
-  { x: 38, y: 54, w: 2, h: 2 },
-  { x: 19, y: 46, w: 6, h: 2 },
-  { x: 15, y: 35, w: 2, h: 4 },
-  { x: 27, y: 29, w: 7, h: 2 },
-  { x: 52, y: 29, w: 4, h: 2 },
-  { x: 65, y: 22, w: 3, h: 3 },
-  { x: 48, y: 15, w: 10, h: 2 },
-  { x: 36, y: 20, w: 2, h: 2 },
+  { x: 38, y: 53, w: 2, h: 6 },
+  { x: 19, y: 46, w: 7, h: 2 },
+  { x: 15, y: 34, w: 2, h: 8 },
+  { x: 26, y: 28, w: 9, h: 2 },
+  { x: 51, y: 28, w: 6, h: 2 },
+  { x: 65, y: 21, w: 3, h: 7 },
+  { x: 47, y: 15, w: 12, h: 2 },
+  { x: 36, y: 19, w: 2, h: 6 },
 ];
 
 const DOORS: WorldDoor[] = [
@@ -268,7 +153,7 @@ const DOORS: WorldDoor[] = [
     id: 'door_4_5',
     label: 'Sas Médical — Infirmerie',
     x: 30,
-    y: 29,
+    y: 28,
     w: 1,
     h: 2,
     orientation: 'vertical',
@@ -280,7 +165,7 @@ const DOORS: WorldDoor[] = [
     id: 'door_5_6',
     label: 'Sas Est — Hangar des Traîneaux',
     x: 53,
-    y: 29,
+    y: 28,
     w: 1,
     h: 2,
     orientation: 'vertical',
@@ -333,7 +218,7 @@ const NPCS: RoomNpc[] = [
     id: 'npc_rassi',
     zoneId: 'room1',
     name: 'Monsieur Rassi',
-    x: 32,
+    x: 33,
     y: 62,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
@@ -405,7 +290,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room2',
     name: 'Edgar (Chef des Lutins)',
     x: 48,
-    y: 47,
+    y: 46,
     sprite: 'edgar_down',
     spriteSaved: 'edgar_down',
     getDialogue: (state) => {
@@ -523,7 +408,7 @@ const NPCS: RoomNpc[] = [
     id: 'npc_ronchon',
     zoneId: 'room2',
     name: 'Ronchon',
-    x: 33,
+    x: 32,
     y: 45,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
@@ -575,8 +460,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_elf_a2',
     zoneId: 'room2',
     name: 'Lutin #108',
-    x: 43,
-    y: 46,
+    x: 44,
+    y: 45,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -599,8 +484,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_contrario',
     zoneId: 'room3',
     name: 'Contrario',
-    x: 7,
-    y: 45,
+    x: 8,
+    y: 44,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => {
@@ -661,8 +546,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_dorm_1',
     zoneId: 'room3',
     name: 'Lutin Somnolent',
-    x: 8,
-    y: 50,
+    x: 9,
+    y: 55,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -685,8 +570,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_solange',
     zoneId: 'room4',
     name: 'Solange Folichon',
-    x: 20,
-    y: 31,
+    x: 21,
+    y: 32,
     sprite: 'solange',
     spriteSaved: 'solange',
     getDialogue: (state) => {
@@ -749,7 +634,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room5',
     name: 'Patient #1 (Œil Vide)',
     x: 40,
-    y: 30,
+    y: 32,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -793,7 +678,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room5',
     name: 'Patient #3 (Tasse Glacée)',
     x: 45,
-    y: 30,
+    y: 32,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -839,7 +724,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room6',
     name: 'Randolf',
     x: 61,
-    y: 31,
+    y: 32,
     sprite: 'randolf',
     spriteSaved: 'randolf',
     scale: 0.8,
@@ -907,7 +792,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room7',
     name: 'Tim-Tim',
     x: 62,
-    y: 13,
+    y: 10,
     sprite: 'timtim',
     spriteSaved: 'timtim',
     scale: 0.78,
@@ -988,7 +873,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room7',
     name: 'Rufus',
     x: 63,
-    y: 15,
+    y: 14,
     sprite: 'rufus',
     spriteSaved: 'rufus',
     scale: 0.74,
@@ -1013,7 +898,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room8',
     name: 'Le Père Noël Victorien',
     x: 34,
-    y: 9,
+    y: 8,
     sprite: 'victorien',
     spriteSaved: 'victorien',
     getDialogue: (state) => {
@@ -1131,7 +1016,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room8',
     name: 'Monsieur Noël',
     x: 40,
-    y: 9,
+    y: 8,
     sprite: 'monsieur_noel',
     spriteSaved: 'monsieur_noel',
     getDialogue: (state) => {
@@ -1184,10 +1069,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_portal',
     zoneId: 'room1',
     label: 'Portail Gelé',
-    x: 36,
+    x: 37,
     y: 63,
-    w: 6,
-    h: 4,
+    w: 4,
+    h: 3,
     sparkle: true,
     onInteract: (state) => {
       if (state.factorySaved) {
@@ -1238,7 +1123,7 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room1',
     label: 'Compteur Mondial',
     x: 31,
-    y: 60,
+    y: 59,
     w: 2,
     h: 1,
     sparkle: true,
@@ -1258,9 +1143,9 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_board_burnout',
     zoneId: 'room1',
     label: 'Tableau Corporate',
-    x: 41,
-    y: 60,
-    w: 3,
+    x: 36,
+    y: 58,
+    w: 1,
     h: 1,
     sparkle: true,
     isActive: (s) => !s.flags.room1_door_open,
@@ -1279,9 +1164,9 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_clock',
     zoneId: 'room1',
     label: 'Pointeuse Murale',
-    x: 44,
-    y: 60,
-    w: 3,
+    x: 45,
+    y: 59,
+    w: 2,
     h: 1,
     sparkle: true,
     isActive: (s) => !s.flags.room1_door_open,
@@ -1323,8 +1208,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_printer',
     zoneId: 'room2',
     label: 'Imprimante Saturée',
-    x: 43,
-    y: 43,
+    x: 51,
+    y: 44,
+    w: 2,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.clues.includes('clue_quotas'),
     onInteract: () => ({
@@ -1344,8 +1231,8 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_toy_belt',
     zoneId: 'room2',
     label: 'Tapis Roulant (Jouet)',
-    x: 33,
-    y: 43,
+    x: 34,
+    y: 42,
     w: 2,
     h: 1,
     sparkle: true,
@@ -1367,10 +1254,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_edgar_locker',
     zoneId: 'room2',
     label: "Casier d'Edgar",
-    x: 52,
+    x: 48,
     y: 43,
-    w: 1,
-    h: 2,
+    w: 2,
+    h: 1,
     sparkle: true,
     isActive: (s) => !s.flags.room2_door_open,
     onInteract: () => ({
@@ -1394,10 +1281,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_coffee_machine',
     zoneId: 'room3',
     label: 'Machine à Café HS',
-    x: 9,
-    y: 43,
-    w: 4,
-    h: 1,
+    x: 10,
+    y: 42,
+    w: 2,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.flags.room3_door_open,
     onInteract: (state) => {
@@ -1436,9 +1323,9 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_poster_photo',
     zoneId: 'room3',
     label: 'Affiche Corporate',
-    x: 6,
-    y: 42,
-    w: 2,
+    x: 5,
+    y: 41,
+    w: 3,
     h: 1,
     sparkle: true,
     isActive: (s) => !s.clues.includes('clue_old_photo'),
@@ -1459,8 +1346,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_bed_filter',
     zoneId: 'room3',
     label: 'Couchette Sud-Ouest',
-    x: 7,
-    y: 56,
+    x: 6,
+    y: 54,
+    w: 3,
+    h: 3,
     sparkle: true,
     isActive: (s) => !s.inventory.includes('item_filter'),
     onInteract: () => ({
@@ -1479,10 +1368,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_table_thermos',
     zoneId: 'room3',
     label: 'Table Centrale',
-    x: 9,
-    y: 48,
-    w: 4,
-    h: 1,
+    x: 10,
+    y: 46,
+    w: 3,
+    h: 3,
     sparkle: true,
     isActive: (s) => !s.inventory.includes('item_thermos'),
     onInteract: () => ({
@@ -1501,8 +1390,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_bed_bean',
     zoneId: 'room3',
     label: 'Coin Haut Droite',
-    x: 15,
-    y: 43,
+    x: 16,
+    y: 49,
+    w: 3,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.inventory.includes('item_coffee_bean'),
     onInteract: () => ({
@@ -1523,8 +1414,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_file_a',
     zoneId: 'room4',
     label: 'Classeur Démographie',
-    x: 14,
-    y: 22,
+    x: 16,
+    y: 25,
+    w: 3,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
@@ -1542,8 +1435,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_file_b',
     zoneId: 'room4',
     label: 'Annexe Ouest (Dossier Rassi)',
-    x: 5,
-    y: 24,
+    x: 4,
+    y: 23,
+    w: 3,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
@@ -1561,8 +1456,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_file_c',
     zoneId: 'room4',
     label: 'Dossier Ronchon',
-    x: 23,
-    y: 27,
+    x: 22,
+    y: 21,
+    w: 3,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
@@ -1580,9 +1477,9 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_hr_pc',
     zoneId: 'room4',
     label: 'PC RH de Solange',
-    x: 21,
-    y: 30,
-    w: 4,
+    x: 22,
+    y: 31,
+    w: 3,
     h: 2,
     sparkle: true,
     isActive: (s) => !s.flags.room4_door_open,
@@ -1607,10 +1504,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_heal_machine',
     zoneId: 'room5',
     label: 'Machine de Soin Corporate',
-    x: 41,
-    y: 27,
-    w: 4,
-    h: 1,
+    x: 40,
+    y: 25,
+    w: 5,
+    h: 2,
     sparkle: true,
     isActive: (s) => !s.inventory.includes('item_magic_thermo') || s.factorySaved,
     onInteract: (state) => {
@@ -1652,8 +1549,8 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_prescription',
     zoneId: 'room5',
     label: 'Ordonnance Illisible',
-    x: 47,
-    y: 25,
+    x: 46,
+    y: 24,
     w: 3,
     h: 1,
     sparkle: true,
@@ -1679,10 +1576,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_sleigh_map',
     zoneId: 'room6',
     label: 'Siège du Traîneau',
-    x: 66,
-    y: 31,
-    w: 8,
-    h: 9,
+    x: 67,
+    y: 33,
+    w: 5,
+    h: 4,
     sparkle: true,
     isActive: (s) => !s.clues.includes('clue_flight_map'),
     onInteract: (state) => {
@@ -1716,8 +1613,8 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_fuse_panel',
     zoneId: 'room6',
     label: 'Tableau des 5 Fusibles',
-    x: 57,
-    y: 29,
+    x: 58,
+    y: 27,
     w: 4,
     h: 1,
     sparkle: true,
@@ -1781,10 +1678,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_snowflake_core',
     zoneId: 'room8',
     label: 'Cylindre du Flocon Magique',
-    x: 35,
-    y: 10,
-    w: 4,
-    h: 6,
+    x: 36,
+    y: 11,
+    w: 2,
+    h: 3,
     sparkle: true,
     sparkleCondition: (s) => !s.flags.snowflake_freed,
     onInteract: (state) => {
@@ -1858,8 +1755,8 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room8',
     label: 'Terminal de Direction',
     x: 35,
-    y: 7,
-    w: 6,
+    y: 6,
+    w: 4,
     h: 1,
     sparkle: true,
     isActive: (s) => !s.factorySaved,
@@ -1902,7 +1799,7 @@ export const WORLD: WorldDef = {
   spawnX: 38,
   spawnY: 67,
   spawnDir: 'up',
-  grid: buildCollisionGrid(),
+  grid: GENERATED_GRID,
   zones: ZONES,
   corridors: CORRIDORS,
   doors: DOORS,

@@ -2,7 +2,6 @@ import { LoadedAssets } from './assets';
 import {
   detectZoneAt,
   findWorldInteractableAhead,
-  getWorldTileChar,
   isDoorLocked,
   TILE_PX,
 } from './movement';
@@ -62,9 +61,9 @@ export function renderWorldFrame(params: WorldRenderParams): void {
   ctx.save();
   ctx.translate(-camX, -camY);
 
-  // 1. Draw the visible slice of the giant 2688x2304 illustrated factory mega-map!
+  // 1. Draw the visible slice of the giant 2688x2304 unified 2.5D factory mega-map!
   ctx.drawImage(
-    assets.worldMap,
+    assets.worldBg,
     camX,
     camY,
     VIEWPORT_W,
@@ -213,26 +212,20 @@ export function renderWorldFrame(params: WorldRenderParams): void {
   entities.sort((a, b) => a.sortY - b.sortY);
   for (const ent of entities) ent.draw();
 
-  // 4b. True 2.5D Perspective Foreground Occlusion:
-  // Any solid '#' obstacle directly SOUTH of a walkable tile redraws its top 10px rim
-  // IN FRONT of sprites walking behind it (tables, beds, portal, south walls, cylinder).
-  const minTx = Math.max(0, Math.floor(camX / TILE_PX));
-  const maxTx = Math.min(world.cols - 1, Math.ceil((camX + VIEWPORT_W) / TILE_PX));
-  const minTy = Math.max(1, Math.floor(camY / TILE_PX));
-  const maxTy = Math.min(world.rows - 1, Math.ceil((camY + VIEWPORT_H) / TILE_PX));
-
-  for (let ty = minTy; ty <= maxTy; ty++) {
-    for (let tx = minTx; tx <= maxTx; tx++) {
-      if (
-        getWorldTileChar(world, tx, ty) === '#' &&
-        getWorldTileChar(world, tx, ty - 1) !== '#'
-      ) {
-        const sx = tx * TILE_PX;
-        const sy = ty * TILE_PX;
-        ctx.drawImage(assets.worldMap, sx, sy, TILE_PX, 10, sx, sy, TILE_PX, 10);
-      }
-    }
-  }
+  // 4b. True 2.5D Perspective Foreground Layer (world_fg.png):
+  // Draws South wall coping lips, doorway arch lintels, and upper overhangs of tall props
+  // (Snowflake cylinder, Igloo roof, Pine tops, Bunk tops, Sleigh) IN FRONT of sprites!
+  ctx.drawImage(
+    assets.worldFg,
+    camX,
+    camY,
+    VIEWPORT_W,
+    VIEWPORT_H,
+    camX,
+    camY,
+    VIEWPORT_W,
+    VIEWPORT_H
+  );
 
   // 4c. Context bubble `!` drawn ON TOP of foreground occlusion so it is always crisp & readable
   const ahead = findWorldInteractableAhead(

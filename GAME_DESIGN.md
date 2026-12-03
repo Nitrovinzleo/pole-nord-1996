@@ -328,3 +328,13 @@ pole-nord-1996/
 4. **Partie 4 — UI Pokémon Gen 1 (Dialogues QCM, Menu Pause 6 entrées, Options, Puzzles, Chrono)**
 5. **Partie 5 — Implémentation complète des 8 Salles + Épilogue réveillé**
 6. **Partie 6 — Tests de bout en bout, génération du `.exe` Windows et commits découpés sur GitHub**
+
+---
+
+## 9. Refonte v3 — Méga-Carte 2.5D Unifiée (Style Among Us) & 16 Modèles Détourés
+
+Pour éliminer tout décalage entre portes et couloirs, tout objet coupé et toute rupture de style entre salles :
+- **Source unique de vérité (`scripts/build_pro_world.py`)** : génère simultanément `public/assets/world_bg.png` (sols 32×32 uniformes, murs Nord 2 tuiles, cadres de portes alignés au pixel près avec les 8 couloirs), `public/assets/world_fg.png` (surplombs 2.5D des murs Sud, linteaux de portes et hauts de meubles/arbres/cylindre du Flocon dessinés *devant* Nicolas) et `src/data/generatedGrid.ts` (grille de collision `84×72` synchronisée 1:1).
+- **16 modèles de mobilier détourés en PNG transparent (`public/assets/props/*.png`)** : portail gelé, établi d'atelier, lit superposé, meuble café qui fuit, classeur métallique, sacs de courrier, photocopieur bourré, bureau PC 1996, comptoir de soin 6 emplacements, lit d'infirmerie + perfusion, grand traîneau rouge & or, vélo-générateur, enclos de foin, igloo, sapin enneigé et cylindre du Flocon Magique — garantissant un style 100 % homogène dans toutes les zones.
+- **Formes de salles variées** : Hall octogonal, Atelier en L panoramique, Dortoir en T, Bureaux RH en U avec annexe courrier, Infirmerie clinique, Hangar panoramique double baie, Quai Polaire organique avec lac gelé (énigme 4 coups vérifiée), Conseil octogonal carmin.
+- **UX & Gameplay** : déplacement fluide continu quand la touche reste maintenue (`requestAnimationFrame` sans saccade OS), disparition automatique des interactions d'objets déjà ramassés (`isActive`), radar coin supérieur droit + Plan complet sur `M` / `Tab`.

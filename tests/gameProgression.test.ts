@@ -41,6 +41,10 @@ describe('PÔLE NORD 1996 — Validation Méga-Carte Among Us (84x72)', () => {
     }
 
     for (const npc of WORLD.npcs) {
+      expect(
+        WORLD.grid[npc.y][npc.x],
+        `NPC ${npc.id} at (${npc.x},${npc.y}) is standing inside a solid wall/prop`
+      ).toBe('.');
       const adj = [
         [0, -1],
         [0, 1],
