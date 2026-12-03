@@ -22,10 +22,10 @@ function buildCollisionGrid(): string[] {
     }
   };
 
-  // === ZONE 1: Hall & Portail Gelé (Octagon: walls/pipes y=56..60, floor y=61..68) ===
-  fillRect(31, 61, 16, 8, '.');
-  fillRect(31, 68, 2, 1, '#'); // bottom-left corner & cone
-  fillRect(45, 68, 2, 1, '#'); // bottom-right corner & cone
+  // === ZONE 1: Hall & Portail Gelé (Octagon: walls/pipes y=56..60, pure ice floor y=61..67!) ===
+  fillRect(31, 61, 16, 7, '.');
+  fillRect(31, 61, 1, 1, '#'); // left frosted snowdrift edge
+  fillRect(46, 61, 1, 1, '#'); // right frosted snowdrift edge
   fillRect(36, 63, 6, 4, '#'); // Cracked circular portal centerpiece
 
   // === ZONE 2: Atelier Jouets (Main 20x15 + East Supervisor Wing 10x12) ===
@@ -1300,8 +1300,8 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_note_rh',
     zoneId: 'room1',
     label: 'Note RH au sol',
-    x: 38,
-    y: 68,
+    x: 35,
+    y: 67,
     sparkle: true,
     isActive: (s) => !s.inventory.includes('item_note_rh'),
     onInteract: () => ({

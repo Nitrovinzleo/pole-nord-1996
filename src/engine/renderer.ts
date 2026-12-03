@@ -2,6 +2,7 @@ import { LoadedAssets } from './assets';
 import {
   detectZoneAt,
   findWorldInteractableAhead,
+  getWorldTileChar,
   isDoorLocked,
   TILE_PX,
 } from './movement';
@@ -150,14 +151,15 @@ export function renderWorldFrame(params: WorldRenderParams): void {
 
     const spriteKey = state.factorySaved && npc.spriteSaved ? npc.spriteSaved : npc.sprite;
     const img = assets.sprites[spriteKey];
-    const scale = npc.scale ?? 0.74;
+    const scale = (npc.scale ?? 0.74) * 0.78;
 
     entities.push({
       sortY: npc.y,
       draw: () => {
+        const npcFootY = (npc.y + 0.88) * TILE_PX;
         ctx.fillStyle = 'rgba(12, 16, 26, 0.36)';
         ctx.beginPath();
-        ctx.ellipse(centerX, footY, 13, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(centerX, npcFootY, 11, 4, 0, 0, Math.PI * 2);
         ctx.fill();
 
         if (img) {
@@ -167,65 +169,92 @@ export function renderWorldFrame(params: WorldRenderParams): void {
             state.factorySaved && npc.spriteSaved
               ? Math.abs(Math.round(Math.sin(timeMs / 180 + npc.x * 2) * 4))
               : 0;
-          ctx.drawImage(img, Math.round(centerX - dw / 2), Math.round(footY - dh - bounce), dw, dh);
+          ctx.drawImage(
+            img,
+            Math.round(centerX - dw / 2),
+            Math.round(npcFootY - dh - bounce),
+            dw,
+            dh
+          );
         }
       },
     });
   }
 
-  // Player (Nicolas)
+  // Player (Nicolas — proportional 2.5D scale fitting cleanly inside 32x32 floor tiles!)
   const nicolasImg = assets.sprites[`nicolas_${playerDir}`] || assets.sprites.nicolas_down;
+  const playerCenterX = (renderX + 0.5) * TILE_PX;
+  const playerFootY = (renderY + 0.88) * TILE_PX;
   entities.push({
     sortY: renderY + 0.05,
     draw: () => {
-      const centerX = (renderX + 0.5) * TILE_PX;
-      const footY = (renderY + 0.92) * TILE_PX;
-      const walkBob = isMoving ? Math.abs(Math.round(Math.sin(timeMs / 75) * 3)) : 0;
+      const walkBob = isMoving ? Math.abs(Math.round(Math.sin(timeMs / 75) * 2.5)) : 0;
 
       ctx.fillStyle = 'rgba(12, 16, 26, 0.4)';
       ctx.beginPath();
-      ctx.ellipse(centerX, footY, 13, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(playerCenterX, playerFootY, 11, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (nicolasImg) {
-        const scale = 0.74;
+        const scale = 0.58;
         const dw = Math.round(nicolasImg.width * scale);
         const dh = Math.round(nicolasImg.height * scale);
         ctx.drawImage(
           nicolasImg,
-          Math.round(centerX - dw / 2),
-          Math.round(footY - dh - walkBob),
+          Math.round(playerCenterX - dw / 2),
+          Math.round(playerFootY - dh - walkBob),
           dw,
           dh
         );
-      }
-
-      // Context bubble `!` when facing an NPC, clue, or locked blast door!
-      const ahead = findWorldInteractableAhead(
-        world,
-        state,
-        Math.round(renderX),
-        Math.round(renderY),
-        playerDir
-      );
-      if (ahead && !isMoving) {
-        const bx = Math.round(centerX - 11);
-        const by = Math.round(footY - 64 + Math.sin(timeMs / 220) * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bx, by, 22, 15);
-        ctx.strokeStyle = '#12121a';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, 22, 15);
-        ctx.fillStyle = '#c8242c';
-        ctx.font = 'bold 10px "Press Start 2P", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('!', centerX, by + 11);
       }
     },
   });
 
   entities.sort((a, b) => a.sortY - b.sortY);
   for (const ent of entities) ent.draw();
+
+  // 4b. True 2.5D Perspective Foreground Occlusion:
+  // Any solid '#' obstacle directly SOUTH of a walkable tile redraws its top 10px rim
+  // IN FRONT of sprites walking behind it (tables, beds, portal, south walls, cylinder).
+  const minTx = Math.max(0, Math.floor(camX / TILE_PX));
+  const maxTx = Math.min(world.cols - 1, Math.ceil((camX + VIEWPORT_W) / TILE_PX));
+  const minTy = Math.max(1, Math.floor(camY / TILE_PX));
+  const maxTy = Math.min(world.rows - 1, Math.ceil((camY + VIEWPORT_H) / TILE_PX));
+
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (
+        getWorldTileChar(world, tx, ty) === '#' &&
+        getWorldTileChar(world, tx, ty - 1) !== '#'
+      ) {
+        const sx = tx * TILE_PX;
+        const sy = ty * TILE_PX;
+        ctx.drawImage(assets.worldMap, sx, sy, TILE_PX, 10, sx, sy, TILE_PX, 10);
+      }
+    }
+  }
+
+  // 4c. Context bubble `!` drawn ON TOP of foreground occlusion so it is always crisp & readable
+  const ahead = findWorldInteractableAhead(
+    world,
+    state,
+    Math.round(renderX),
+    Math.round(renderY),
+    playerDir
+  );
+  if (ahead && !isMoving) {
+    const bx = Math.round(playerCenterX - 10);
+    const by = Math.round(playerFootY - 50 + Math.sin(timeMs / 220) * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx, by, 20, 14);
+    ctx.strokeStyle = '#12121a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, 20, 14);
+    ctx.fillStyle = '#c8242c';
+    ctx.font = 'bold 9px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', playerCenterX, by + 10);
+  }
 
   ctx.restore();
 
