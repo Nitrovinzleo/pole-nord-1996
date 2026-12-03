@@ -101,6 +101,11 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<string>('');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const heldDirsRef = useRef<Direction[]>([]);
+  const blockedDoorCooldownRef = useRef<number>(0);
+  const uiBlockedRef = useRef<boolean>(false);
+  uiBlockedRef.current = Boolean(activeDialogue || activePuzzle || pauseOpen || mapOpen);
+
   const animRef = useRef<{
     moving: boolean;
     path: Array<{ x: number; y: number }>;
@@ -422,29 +427,37 @@ export const App: React.FC = () => {
     return () => window.clearInterval(id);
   }, [screen, pauseOpen, mapOpen, activePuzzle, gameState.factorySaved, settings.relaxedTimer]);
 
-  // Overworld keyboard navigation & interaction (100% keyboard-only!)
+  // Clear held direction keys whenever a modal/dialogue/pause/map opens so Nicolas stops cleanly
+  useEffect(() => {
+    if (activeDialogue || activePuzzle || pauseOpen || mapOpen || screen !== 'playing') {
+      heldDirsRef.current = [];
+    }
+  }, [activeDialogue, activePuzzle, pauseOpen, mapOpen, screen]);
+
+  const openLockedDoorPrompt = useCallback((door: NonNullable<ReturnType<typeof findDoorAt>>) => {
+    heldDirsRef.current = [];
+    chiptune.sfxError();
+    setActiveDialogue({
+      nodeId: 'locked',
+      tree: {
+        locked: {
+          id: 'locked',
+          speaker: door.label,
+          text: door.lockedMessage,
+          choices: door.lockedPuzzle
+            ? [
+                { label: 'Ouvrir le panneau de déverrouillage', openPuzzle: door.lockedPuzzle },
+                { label: 'Reculer' },
+              ]
+            : undefined,
+        },
+      },
+    });
+  }, []);
+
+  // Overworld keyboard tracker: silky-smooth continuous held-key walking (zero OS repeat stutter!)
   useEffect(() => {
     if (screen !== 'playing' || activeDialogue || activePuzzle || pauseOpen || mapOpen) return;
-
-    const openLockedDoorPrompt = (door: NonNullable<ReturnType<typeof findDoorAt>>) => {
-      chiptune.sfxError();
-      setActiveDialogue({
-        nodeId: 'locked',
-        tree: {
-          locked: {
-            id: 'locked',
-            speaker: door.label,
-            text: door.lockedMessage,
-            choices: door.lockedPuzzle
-              ? [
-                  { label: 'Ouvrir le panneau de déverrouillage', openPuzzle: door.lockedPuzzle },
-                  { label: 'Reculer' },
-                ]
-              : undefined,
-          },
-        },
-      });
-    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const action = matchKeyAction(e, settings.keyBindings);
@@ -452,22 +465,26 @@ export const App: React.FC = () => {
       e.preventDefault();
 
       if (action === 'map') {
-        chiptune.sfxConfirm();
-        setMapOpen(true);
+        if (!e.repeat) {
+          heldDirsRef.current = [];
+          chiptune.sfxConfirm();
+          setMapOpen(true);
+        }
         return;
       }
 
       if (action === 'cancel') {
-        chiptune.sfxConfirm();
-        setPauseOpen(true);
+        if (!e.repeat) {
+          heldDirsRef.current = [];
+          chiptune.sfxConfirm();
+          setPauseOpen(true);
+        }
         return;
       }
 
-      if (animRef.current.moving) return;
-
-      const cur = stateRef.current;
-
       if (action === 'confirm') {
+        if (e.repeat || animRef.current.moving) return;
+        const cur = stateRef.current;
         const target = findWorldInteractableAhead(
           WORLD,
           cur,
@@ -476,6 +493,7 @@ export const App: React.FC = () => {
           cur.playerDir
         );
         if (!target) return;
+        heldDirsRef.current = [];
         chiptune.sfxConfirm();
         if (target.type === 'npc' && target.npc) {
           const d = target.npc.getDialogue(cur);
@@ -489,61 +507,99 @@ export const App: React.FC = () => {
         return;
       }
 
+      // Direction key held: track in live stack (most recently pressed wins, zero OS repeat jitter!)
       const dir = action as Direction;
-      const { dx, dy } = dirDelta(dir);
-      const nx = cur.playerX + dx;
-      const ny = cur.playerY + dy;
-
-      setGameState((prev) => (prev.playerDir === dir ? prev : { ...prev, playerDir: dir }));
-
-      // Bumping into a locked blast door inside a corridor immediately explains how to unlock it!
-      const doorAhead = findDoorAt(WORLD, nx, ny);
-      if (doorAhead && isDoorLocked(doorAhead, cur.flags)) {
-        openLockedDoorPrompt(doorAhead);
-        return;
+      if (!heldDirsRef.current.includes(dir)) {
+        heldDirsRef.current = [...heldDirsRef.current, dir];
       }
+    };
 
-      if (!isWorldTileWalkable(WORLD, cur.flags, nx, ny)) {
-        return;
+    const onKeyUp = (e: KeyboardEvent) => {
+      const action = matchKeyAction(e, settings.keyBindings);
+      if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+        heldDirsRef.current = heldDirsRef.current.filter((d) => d !== action);
       }
+    };
 
-      // Ice-sliding physics on Zone 7's frozen lake!
-      if (isWorldIceTile(WORLD, nx, ny)) {
-        const slidePath = computeWorldIceSlidePath(WORLD, cur.flags, cur.playerX, cur.playerY, dir);
-        if (slidePath.length > 0) {
-          chiptune.sfxIceSlide();
-          animRef.current.moving = true;
-          animRef.current.path = slidePath;
-          animRef.current.fromX = cur.playerX;
-          animRef.current.fromY = cur.playerY;
-          animRef.current.toX = slidePath[0].x;
-          animRef.current.toY = slidePath[0].y;
-          animRef.current.progress = 0;
-          animRef.current.stepMs = 70;
-        }
-        return;
-      }
-
-      chiptune.sfxStep();
-      animRef.current.moving = true;
-      animRef.current.path = [{ x: nx, y: ny }];
-      animRef.current.fromX = cur.playerX;
-      animRef.current.fromY = cur.playerY;
-      animRef.current.toX = nx;
-      animRef.current.toY = ny;
-      animRef.current.progress = 0;
-      animRef.current.stepMs = 115;
+    const onBlur = () => {
+      heldDirsRef.current = [];
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, activeDialogue, activePuzzle, pauseOpen, mapOpen, settings.keyBindings]);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [screen, activeDialogue, activePuzzle, pauseOpen, mapOpen, settings.keyBindings, openLockedDoorPrompt]);
 
-  // Smooth scrolling Canvas 2D Loop
+  // Smooth scrolling Canvas 2D Loop + Continuous Seamless Tile-Chaining Movement!
   useEffect(() => {
     if (screen !== 'playing' || !assets) return;
     let rafId = 0;
     let lastTs = performance.now();
+
+    const tryStartStep = (
+      fromX: number,
+      fromY: number,
+      dir: Direction,
+      now: number,
+      carryProgress = 0
+    ): boolean => {
+      const cur = stateRef.current;
+      const { dx, dy } = dirDelta(dir);
+      const nx = fromX + dx;
+      const ny = fromY + dy;
+
+      if (cur.playerDir !== dir) {
+        stateRef.current = { ...cur, playerDir: dir };
+        setGameState((prev) => (prev.playerDir === dir ? prev : { ...prev, playerDir: dir }));
+      }
+
+      const doorAhead = findDoorAt(WORLD, nx, ny);
+      if (doorAhead && isDoorLocked(doorAhead, cur.flags)) {
+        if (now - blockedDoorCooldownRef.current > 350) {
+          blockedDoorCooldownRef.current = now;
+          openLockedDoorPrompt(doorAhead);
+        }
+        return false;
+      }
+
+      if (!isWorldTileWalkable(WORLD, cur.flags, nx, ny)) {
+        return false;
+      }
+
+      const anim = animRef.current;
+      if (isWorldIceTile(WORLD, nx, ny)) {
+        const slidePath = computeWorldIceSlidePath(WORLD, cur.flags, fromX, fromY, dir);
+        if (slidePath.length > 0) {
+          chiptune.sfxIceSlide();
+          anim.moving = true;
+          anim.path = slidePath;
+          anim.fromX = fromX;
+          anim.fromY = fromY;
+          anim.toX = slidePath[0].x;
+          anim.toY = slidePath[0].y;
+          anim.progress = Math.min(0.45, carryProgress);
+          anim.stepMs = 68;
+          return true;
+        }
+        return false;
+      }
+
+      chiptune.sfxStep();
+      anim.moving = true;
+      anim.path = [{ x: nx, y: ny }];
+      anim.fromX = fromX;
+      anim.fromY = fromY;
+      anim.toX = nx;
+      anim.toY = ny;
+      anim.progress = Math.min(0.45, carryProgress);
+      anim.stepMs = 115;
+      return true;
+    };
 
     const loop = (now: number) => {
       const dt = Math.min(50, now - lastTs);
@@ -552,9 +608,16 @@ export const App: React.FC = () => {
       const anim = animRef.current;
       const cur = stateRef.current;
 
+      // Start stepping immediately when a direction key is held down!
+      if (!anim.moving && !uiBlockedRef.current && heldDirsRef.current.length > 0) {
+        const nextDir = heldDirsRef.current[heldDirsRef.current.length - 1];
+        tryStartStep(cur.playerX, cur.playerY, nextDir, now, 0);
+      }
+
       if (anim.moving && anim.path.length > 0) {
         anim.progress += dt / anim.stepMs;
         if (anim.progress >= 1) {
+          const remainder = anim.progress - 1;
           const arrived = anim.path.shift()!;
           anim.fromX = arrived.x;
           anim.fromY = arrived.y;
@@ -565,38 +628,43 @@ export const App: React.FC = () => {
           if (anim.path.length > 0) {
             anim.toX = anim.path[0].x;
             anim.toY = anim.path[0].y;
+            anim.progress = Math.min(0.45, remainder);
           } else {
             anim.moving = false;
             const zone = detectZoneAt(WORLD, arrived.x, arrived.y);
-            setGameState((prev) => {
-              const nextRoom = zone ? zone.id : prev.currentRoom;
-              const nextVisited =
-                zone && !prev.visitedRooms.includes(zone.id)
-                  ? [...prev.visitedRooms, zone.id]
-                  : prev.visitedRooms;
-              return {
-                ...prev,
-                playerX: arrived.x,
-                playerY: arrived.y,
-                currentRoom: nextRoom,
-                visitedRooms: nextVisited,
-              };
-            });
+            const updatedState: GameState = {
+              ...cur,
+              playerX: arrived.x,
+              playerY: arrived.y,
+              currentRoom: zone ? zone.id : cur.currentRoom,
+              visitedRooms:
+                zone && !cur.visitedRooms.includes(zone.id)
+                  ? [...cur.visitedRooms, zone.id]
+                  : cur.visitedRooms,
+            };
+            stateRef.current = updatedState;
+            setGameState(updatedState);
 
-            // Auto-pickup Clé du Monte-Charge when sliding onto (70, 16) on Zone 7's ice lake!
+            // Auto-pickup Clé du Monte-Charge when sliding onto (69, 16) on Zone 7's ice lake!
             if (
-              arrived.x === 70 &&
+              arrived.x === 69 &&
               arrived.y === 16 &&
-              !cur.inventory.includes('item_elevator_key')
+              !updatedState.inventory.includes('item_elevator_key')
             ) {
+              heldDirsRef.current = [];
               const hs = WORLD.hotspots.find((h) => h.id === 'hs_ice_key');
               if (hs) {
-                const d = hs.onInteract(cur);
+                const d = hs.onInteract(updatedState);
                 setActiveDialogue({ tree: d.tree, nodeId: d.startId });
               }
+            } else if (!uiBlockedRef.current && heldDirsRef.current.length > 0) {
+              // Seamlessly chain straight into the next tile with zero stutter!
+              const nextDir = heldDirsRef.current[heldDirsRef.current.length - 1];
+              tryStartStep(arrived.x, arrived.y, nextDir, now, remainder);
             }
           }
-        } else {
+        }
+        if (anim.moving) {
           anim.renderX = anim.fromX + (anim.toX - anim.fromX) * anim.progress;
           anim.renderY = anim.fromY + (anim.toY - anim.fromY) * anim.progress;
         }
@@ -631,7 +699,7 @@ export const App: React.FC = () => {
 
     rafId = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [screen, assets]);
+  }, [screen, assets, openLockedDoorPrompt]);
 
   const currentNode = activeDialogue ? activeDialogue.tree[activeDialogue.nodeId] : null;
 

@@ -3,6 +3,12 @@ import { CorridorRect, RoomHotspot, RoomNpc, WorldDef, WorldDoor, ZoneDef } from
 const COLS = 84;
 const ROWS = 72;
 
+/**
+ * Pixel-exact collision grid calibrated directly against world_map.png (qa_grid_south & qa_grid_north).
+ * Every wall, pipe, filing cabinet, conveyor belt, workbench, stool, bunk bed, coffee counter,
+ * photocopier, clinic bed, sleigh, bike, hay bale, igloo, pine tree, snowman, desk, and Snowflake
+ * cylinder is solid '#' so Nicolas can never clip through walls or furniture.
+ */
 function buildCollisionGrid(): string[] {
   const g: string[][] = Array.from({ length: ROWS }, () => Array(COLS).fill('#'));
 
@@ -16,80 +22,99 @@ function buildCollisionGrid(): string[] {
     }
   };
 
-  // === 1. CARVE WALKABLE ROOM INTERIORS (matching world_map.png 1:1!) ===
-  // Zone 1: Hall & Portail Gelé (Octagonal hub x=30..47, y=56..70)
-  fillRect(31, 58, 16, 12, '.');
-  fillRect(31, 58, 1, 1, '#');
-  fillRect(46, 58, 1, 1, '#');
-  fillRect(31, 69, 1, 1, '#');
-  fillRect(46, 69, 1, 1, '#');
-  fillRect(36, 61, 6, 5, '#'); // Cracked circular portal centerpiece
+  // === ZONE 1: Hall & Portail Gelé (Octagon: walls/pipes y=56..60, floor y=61..68) ===
+  fillRect(31, 61, 16, 8, '.');
+  fillRect(31, 68, 2, 1, '#'); // bottom-left corner & cone
+  fillRect(45, 68, 2, 1, '#'); // bottom-right corner & cone
+  fillRect(36, 63, 6, 4, '#'); // Cracked circular portal centerpiece
 
-  // Zone 2: Atelier Jouets (Panoramic L-Wing x=25..53, y=39..53)
-  fillRect(26, 43, 18, 10, '.'); // Main workshop floor
-  fillRect(44, 46, 9, 7, '.');   // Extended East Shipping Wing!
-  // Workbenches inside main workshop (leave wide aisles all around!)
-  fillRect(28, 45, 5, 1, '#');
-  fillRect(36, 45, 5, 1, '#');
-  fillRect(28, 49, 5, 1, '#');
-  fillRect(36, 49, 5, 1, '#');
-  // Supervisor workbench inside East Wing
-  fillRect(46, 49, 5, 2, '#');
+  // === ZONE 2: Atelier Jouets (Main 20x15 + East Supervisor Wing 10x12) ===
+  // Top wall & conveyor belt (y=39..43) stay SOLID '#'
+  fillRect(26, 44, 18, 8, '.'); // Main workshop floor (y=44..51)
+  fillRect(27, 45, 6, 2, '#');  // Bench NW
+  fillRect(29, 47, 2, 1, '#');  // Stool NW
+  fillRect(37, 45, 6, 2, '#');  // Bench NE
+  fillRect(39, 47, 2, 1, '#');  // Stool NE
+  fillRect(27, 48, 6, 2, '#');  // Bench SW
+  fillRect(27, 50, 5, 1, '#');  // Stools SW
+  fillRect(37, 48, 6, 2, '#');  // Bench SE
+  fillRect(37, 50, 5, 1, '#');  // Stools SE
 
-  // Zone 3: Salle de Pause & Dortoir (Tall Vertical T-Wing x=3..18, y=39..58)
-  fillRect(6, 41, 10, 11, '.'); // Upper break room
-  fillRect(8, 52, 6, 6, '.');   // Lower extended dorm T-alcove!
-  fillRect(9, 43, 4, 2, '#');   // Leaking coffee counter
-  fillRect(9, 47, 4, 3, '#');   // Central mug table
+  // East Supervisor Wing (wall & belt y=42..44 stay SOLID '#')
+  fillRect(44, 45, 9, 8, '.');  // East wing walkable floor (y=45..52)
+  fillRect(46, 49, 5, 2, '#');  // Cutout mahogany workbench
+  fillRect(48, 51, 1, 1, '#');  // Cutout stool
 
-  // Zone 4: Bureaux RH & Archives (Wide L-Wing x=3..26, y=18..34)
-  fillRect(11, 21, 15, 13, '.'); // Main HR office floor
-  fillRect(4, 25, 8, 7, '.');    // West mailbag archive annex!
-  fillRect(16, 25, 3, 3, '#');   // Jammed photocopier island
-  fillRect(21, 30, 4, 2, '#');   // Solange's desk & PC
+  // === ZONE 3: Salle de Pause & Dortoir (Upper Breakroom + Lower T-Alcove) ===
+  // Top wall & posters (y=39..42) and side bunks (x=3..5, x=16..18) stay SOLID '#'
+  fillRect(6, 43, 10, 9, '.');  // Upper breakroom floor (y=43..51)
+  fillRect(9, 43, 4, 1, '#');   // Coffee counter front
+  fillRect(9, 45, 4, 4, '#');   // Central mug table + stools
+  // Lower T-Alcove (bunks x=5..7 & x=14..16 stay SOLID '#')
+  fillRect(8, 52, 6, 6, '.');   // Central dorm aisle (y=52..57)
 
-  // Zone 5: Infirmerie Corporate (Rounded clinical hub x=34..51, y=22..36)
-  fillRect(36, 25, 14, 11, '.');
-  fillRect(40, 25, 6, 2, '#'); // Curved retro healing counter
-  fillRect(36, 27, 2, 2, '#'); // Bed NW
-  fillRect(36, 32, 2, 2, '#'); // Bed SW
-  fillRect(48, 27, 2, 2, '#'); // Bed NE
-  fillRect(48, 32, 2, 2, '#'); // Bed SE
+  // === ZONE 4: Bureaux RH & Archives (Main Hall + West Mailbag Annex) ===
+  // Top cabinets & mailbags (y=18..22) stay SOLID '#'
+  fillRect(14, 23, 7, 11, '.'); // Central main vertical hall (x=14..20, y=23..33)
+  fillRect(11, 23, 15, 1, '.'); // Upper cross aisle below mailbags
+  fillRect(14, 28, 12, 2, '.'); // Mid cross aisle (connects straight to Corridor 4->5!)
+  fillRect(21, 32, 5, 2, '.');  // Lower aisle below Solange's desk
+  fillRect(16, 25, 3, 3, '#');  // Jammed photocopier island
+  // West Mailbag Annex (mailbags y=20..24 stay SOLID '#')
+  fillRect(4, 25, 5, 7, '.');   // West annex walkable floor
+  fillRect(8, 27, 6, 3, '.');   // Clean opening between West Annex and Main Hall
 
-  // Zone 6: Hangar des Traîneaux (Giant Panoramic Hangar x=56..81, y=25..41)
-  fillRect(57, 29, 17, 12, '.'); // Main hangar floor
-  fillRect(74, 30, 7, 10, '.');  // East stable extension!
-  fillRect(67, 32, 6, 5, '#');   // Giant red-and-gold sleigh (mirrored East)
-  fillRect(58, 31, 2, 2, '#');   // Exercise bike generator
-  fillRect(57, 36, 4, 4, '#');   // West hay bales
-  fillRect(76, 36, 4, 4, '#');   // East hay bales
+  // === ZONE 5: Infirmerie Corporate (Rounded Clinic) ===
+  // Back wall & medical boards (y=22..25) stay SOLID '#'
+  fillRect(36, 26, 14, 10, '.'); // Clinic floor (y=26..35)
+  fillRect(40, 25, 6, 3, '#');   // Curved retro healing counter (y=25..27)
+  fillRect(35, 30, 5, 2, '#');   // Bed NW
+  fillRect(35, 33, 5, 2, '#');   // Bed SW
+  fillRect(46, 30, 5, 2, '#');   // Bed NE
+  fillRect(46, 33, 5, 2, '#');   // Bed SE
 
-  // Zone 7: Quai Polaire Extérieur (Open Arctic Clearing x=58..81, y=2..21)
-  fillRect(60, 7, 20, 14, '.');
-  fillRect(60, 7, 4, 4, '#'); // Cozy snow igloo
+  // === ZONE 6: Hangar des Traîneaux & Écurie de Randolf ===
+  // Back wall, frosted garage & fuse wall (y=25..29) stay SOLID '#'
+  fillRect(57, 30, 17, 11, '.'); // Main hangar floor (y=30..40)
+  fillRect(74, 30, 7, 11, '.');  // East stable bay floor
+  fillRect(57, 30, 4, 3, '#');   // Exercise bike generator (leave x=57..60, y=30 open? Wait: bike is y=31..32!)
+  fillRect(57, 30, 4, 1, '.');   // Walkable strip right below fuse box (y=30!)
+  fillRect(57, 31, 4, 2, '#');   // Exercise bike generator
+  fillRect(56, 35, 5, 6, '#');   // West hay bales & fence
+  fillRect(66, 31, 8, 9, '#');   // Giant red sleigh & tarp
+  fillRect(76, 36, 5, 4, '#');   // East hay pen
+
+  // === ZONE 7: Quai Polaire Extérieur (Open Snowy Arctic Clearing) ===
+  // Cliffs, elevator wall (y=2..8), pine edges (x=58..60, x=77..81), bottom pines (y=20..21) stay SOLID '#'
+  fillRect(61, 9, 16, 11, '.');  // Snowy clearing floor (y=9..19)
+  fillRect(60, 7, 5, 4, '#');    // Cozy snow igloo (y=7..10)
+  fillRect(60, 16, 3, 3, '#');   // Cute pixel snowman
   // Gleaming frozen ice-skating lake (verified 4-move puzzle!)
-  fillRect(65, 10, 12, 9, 'I');
-  // 4 Snow-rock stoppers on the lake:
-  // Path: (67,19) -> UP (67,12) -> RIGHT (73,12) -> DOWN (73,16) -> LEFT (70,16 KEY!) -> UP (70,9)
-  g[11][67] = 'R'; // Rock A
-  g[12][74] = 'R'; // Rock B
+  // Start (66,19) -> UP (66,13) -> RIGHT (73,13) -> DOWN (73,16) -> LEFT (69,16 KEY!) -> UP (69,10)
+  fillRect(65, 11, 11, 8, 'I');
+  g[12][66] = 'R'; // Rock A
+  g[13][74] = 'R'; // Rock B
   g[17][73] = 'R'; // Rock C
-  g[16][69] = 'R'; // Rock D
+  g[16][68] = 'R'; // Rock D
 
-  // Zone 8: Conseil des Anciens & Cœur du Flocon (Octagonal Crimson Reactor x=26..47, y=2..19)
-  fillRect(30, 7, 16, 12, '.');
-  fillRect(34, 7, 6, 1, '#');  // Executive council desk
-  fillRect(35, 10, 4, 5, '#'); // Giant glowing Magic Snowflake glass cylinder
+  // === ZONE 8: Conseil des Anciens & Cœur du Flocon Magique (Octagonal Reactor) ===
+  // Back wall, KPI chart & top cabinets (y=2..6) stay SOLID '#'
+  fillRect(27, 7, 20, 12, '.');  // Crimson carpet floor (y=7..18)
+  fillRect(35, 7, 6, 1, '#');    // Executive council desk
+  fillRect(26, 10, 6, 4, '#');   // Left mid filing cabinets
+  fillRect(44, 10, 4, 4, '#');   // Right mid filing cabinets
+  fillRect(35, 10, 4, 6, '#');   // Giant glowing Magic Snowflake glass cylinder
 
-  // === 2. CARVE ALL 8 CONNECTING CORRIDORS ===
-  fillRect(38, 53, 2, 5, '.');  // 1 <-> 2 (Hall North <-> Atelier South)
-  fillRect(16, 46, 10, 2, '.'); // 2 <-> 3 (Atelier West <-> Dorm East)
-  fillRect(15, 34, 2, 7, '.');  // 3 <-> 4 (Dorm North-East <-> RH South)
-  fillRect(26, 29, 10, 2, '.'); // 4 <-> 5 (RH East <-> Infirmary West)
-  fillRect(50, 29, 7, 2, '.');  // 5 <-> 6 (Infirmary East <-> Hangar West)
-  fillRect(65, 21, 3, 8, '.');  // 6 <-> 7 (Hangar North Garage <-> Polar Dock South)
-  fillRect(46, 15, 14, 2, '.'); // 7 <-> 8 (Polar Dock West Glass Skybridge <-> Council East)
-  fillRect(36, 19, 2, 6, '.');  // Express Epilogue Bridge (Council South <-> Infirmary North-Left)
+  // === CONNECTING CORRIDORS (CLEAN WALL-TO-WALL PASSAGES!) ===
+  fillRect(38, 52, 2, 9, '.');   // 1 <-> 2 (Hall North door y=56..60 -> Corridor y=54..55 -> Atelier y=52..53)
+  fillRect(16, 46, 11, 2, '.');  // 2 <-> 3 (Atelier West <-> Dorm East)
+  fillRect(15, 34, 2, 9, '.');   // 3 <-> 4 (Dorm North-East y=41..42 -> Corridor y=35..40 -> RH South y=34)
+  fillRect(14, 41, 2, 2, '.');   // Clean elbow from Dorm upper floor (y=43) up into Corridor 3->4!
+  fillRect(26, 29, 10, 2, '.');  // 4 <-> 5 (RH East <-> Infirmary West)
+  fillRect(50, 29, 7, 2, '.');   // 5 <-> 6 (Infirmary East <-> Hangar West)
+  fillRect(65, 20, 3, 10, '.');  // 6 <-> 7 (Hangar Frosted Garage Bay <-> Polar Dock South)
+  fillRect(46, 15, 16, 2, '.');  // 7 <-> 8 (Polar Dock West Glass Skybridge <-> Council East)
+  fillRect(36, 19, 2, 7, '.');   // Express Epilogue Bridge (Council South <-> Infirmary North-Left)
 
   return g.map((row) => row.join(''));
 }
@@ -309,7 +334,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room1',
     name: 'Monsieur Rassi',
     x: 32,
-    y: 60,
+    y: 62,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => {
@@ -405,7 +430,7 @@ const NPCS: RoomNpc[] = [
               id: 'already',
               speaker: 'Edgar',
               portrait: 'edgar_stress',
-              text: "Mon casier est juste ici au fond à droite de mon aile Est… code [ 4000 ]. Prends la Clé du Dortoir et file par le couloir Ouest !",
+              text: "Mon casier métallique est tout en haut à droite de cette aile Est… code [ 4000 ]. Prends la Clé du Dortoir et file par le couloir Ouest !",
             },
           },
         };
@@ -487,7 +512,7 @@ const NPCS: RoomNpc[] = [
             id: 'crack',
             speaker: 'Edgar',
             portrait: 'edgar_stress',
-            text: "*Ses lunettes glissent* Même Ronchon n'a plus la force de râler ?! Tiens : le code de mon casier (à ma droite dans cette aile Est) c'est [ 4000 ]. Prends la Clé du Dortoir !",
+            text: "*Ses lunettes glissent* Même Ronchon n'a plus la force de râler ?! Tiens : le code de mon casier métallique (en haut à droite ici) c'est [ 4000 ]. Prends la Clé du Dortoir !",
             setFlag: 'edgar_convinced',
           },
         },
@@ -498,8 +523,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_ronchon',
     zoneId: 'room2',
     name: 'Ronchon',
-    x: 30,
-    y: 44,
+    x: 33,
+    y: 45,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => {
@@ -550,8 +575,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_elf_a2',
     zoneId: 'room2',
     name: 'Lutin #108',
-    x: 39,
-    y: 44,
+    x: 43,
+    y: 46,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -611,7 +636,7 @@ const NPCS: RoomNpc[] = [
             id: 'ask_filter',
             speaker: 'Contrario',
             portrait: 'elf_burnout',
-            text: "Le filtre ? Il est CERTAINEMENT tout en haut ! Et surtout PAS planqué tout au fond de l'aile SUD du dortoir, côté gauche !",
+            text: "Le filtre ? Il est CERTAINEMENT tout en haut ! Et surtout PAS planqué au pied du lit tout en BAS À GAUCHE de l'aile Sud du dortoir !",
             nextNodeId: 'c1',
           },
           ask_water: {
@@ -637,7 +662,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room3',
     name: 'Lutin Somnolent',
     x: 8,
-    y: 48,
+    y: 50,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -723,8 +748,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_pat_1',
     zoneId: 'room5',
     name: 'Patient #1 (Œil Vide)',
-    x: 39,
-    y: 27,
+    x: 40,
+    y: 30,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -745,8 +770,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_pat_2',
     zoneId: 'room5',
     name: 'Patient #2 (Bonnet Mou)',
-    x: 39,
-    y: 32,
+    x: 40,
+    y: 34,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -767,8 +792,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_pat_3',
     zoneId: 'room5',
     name: 'Patient #3 (Tasse Glacée)',
-    x: 46,
-    y: 27,
+    x: 45,
+    y: 30,
     sprite: 'elf_burnout',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -789,8 +814,8 @@ const NPCS: RoomNpc[] = [
     id: 'npc_pat_4',
     zoneId: 'room5',
     name: 'Patient #4 (Soupir Infini)',
-    x: 46,
-    y: 32,
+    x: 45,
+    y: 34,
     sprite: 'elf_burnout_sit',
     spriteSaved: 'elf_happy',
     getDialogue: (state) => ({
@@ -814,7 +839,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room6',
     name: 'Randolf',
     x: 61,
-    y: 32,
+    y: 31,
     sprite: 'randolf',
     spriteSaved: 'randolf',
     scale: 0.8,
@@ -840,7 +865,7 @@ const NPCS: RoomNpc[] = [
               id: 'freed',
               speaker: 'Randolf',
               portrait: 'randolf',
-              text: "*Renifle joyeusement* (Regarde près du grand traîneau rouge à droite pour la Carte de Vol de Monsieur Noël, puis rééquilibre les 5 fusibles muraux en haut à gauche !)",
+              text: "*Renifle joyeusement* (Regarde près du grand traîneau rouge à droite pour la Carte de Vol de Monsieur Noël, puis rééquilibre les 5 fusibles muraux au-dessus de moi !)",
             },
           },
         };
@@ -868,7 +893,7 @@ const NPCS: RoomNpc[] = [
             id: 'unplug',
             speaker: 'Randolf',
             portrait: 'randolf',
-            text: "*CLAC ! Les câbles tombent !* Randolf te lèche la joue ! Il pointe le grand traîneau rouge à droite (un secret caché sous le siège !) et le panneau des 5 fusibles en haut à gauche pour dégeler la porte de garage Nord !",
+            text: "*CLAC ! Les câbles tombent !* Randolf te lèche la joue ! Il pointe le grand traîneau rouge à droite (un secret caché sous le siège !) et le panneau des 5 fusibles sur le mur en haut à gauche !",
             setFlag: 'randolf_freed',
           },
         },
@@ -963,7 +988,7 @@ const NPCS: RoomNpc[] = [
     zoneId: 'room7',
     name: 'Rufus',
     x: 63,
-    y: 16,
+    y: 15,
     sprite: 'rufus',
     spriteSaved: 'rufus',
     scale: 0.74,
@@ -1160,9 +1185,9 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room1',
     label: 'Portail Gelé',
     x: 36,
-    y: 61,
+    y: 63,
     w: 6,
-    h: 5,
+    h: 4,
     sparkle: true,
     onInteract: (state) => {
       if (state.factorySaved) {
@@ -1212,11 +1237,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_counter_pop',
     zoneId: 'room1',
     label: 'Compteur Mondial',
-    x: 32,
-    y: 57,
+    x: 31,
+    y: 60,
     w: 2,
     h: 1,
     sparkle: true,
+    isActive: (s) => !s.flags.room1_door_open,
     onInteract: () => ({
       startId: 'pop',
       tree: {
@@ -1232,11 +1258,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_board_burnout',
     zoneId: 'room1',
     label: 'Tableau Corporate',
-    x: 42,
-    y: 57,
-    w: 2,
+    x: 41,
+    y: 60,
+    w: 3,
     h: 1,
     sparkle: true,
+    isActive: (s) => !s.flags.room1_door_open,
     onInteract: () => ({
       startId: 'board',
       tree: {
@@ -1252,11 +1279,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_clock',
     zoneId: 'room1',
     label: 'Pointeuse Murale',
-    x: 45,
-    y: 58,
-    w: 2,
-    h: 2,
+    x: 44,
+    y: 60,
+    w: 3,
+    h: 1,
     sparkle: true,
+    isActive: (s) => !s.flags.room1_door_open,
     onInteract: () => ({
       startId: 'clock',
       tree: {
@@ -1273,9 +1301,9 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room1',
     label: 'Note RH au sol',
     x: 38,
-    y: 66,
+    y: 68,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_note_rh'),
+    isActive: (s) => !s.inventory.includes('item_note_rh'),
     onInteract: () => ({
       startId: 'note',
       tree: {
@@ -1298,7 +1326,7 @@ const HOTSPOTS: RoomHotspot[] = [
     x: 43,
     y: 43,
     sparkle: true,
-    sparkleCondition: (s) => !s.clues.includes('clue_quotas'),
+    isActive: (s) => !s.clues.includes('clue_quotas'),
     onInteract: () => ({
       startId: 'p',
       tree: {
@@ -1317,11 +1345,11 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room2',
     label: 'Tapis Roulant (Jouet)',
     x: 33,
-    y: 42,
+    y: 43,
     w: 2,
     h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_broken_toy'),
+    isActive: (s) => !s.inventory.includes('item_broken_toy'),
     onInteract: () => ({
       startId: 't',
       tree: {
@@ -1340,39 +1368,25 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room2',
     label: "Casier d'Edgar",
     x: 52,
-    y: 45,
+    y: 43,
     w: 1,
     h: 2,
     sparkle: true,
-    sparkleCondition: (s) => !s.flags.room2_door_open,
-    onInteract: (state) => {
-      if (state.flags.room2_door_open) {
-        return {
-          startId: 'done',
-          tree: {
-            done: {
-              id: 'done',
-              speaker: "Casier d'Edgar",
-              text: 'Le casier est déjà ouvert. Le couloir Ouest vers le Dortoir est déverrouillé !',
-            },
-          },
-        };
-      }
-      return {
-        startId: 'lock',
-        tree: {
-          lock: {
-            id: 'lock',
-            speaker: "Casier d'Edgar (Aile Est)",
-            text: "Un cadenas à 4 chiffres protège la Clé du Dortoir. Tenter une combinaison ?",
-            choices: [
-              { label: 'Entrer le code', openPuzzle: 'room2_locker' },
-              { label: 'Plus tard' },
-            ],
-          },
+    isActive: (s) => !s.flags.room2_door_open,
+    onInteract: () => ({
+      startId: 'lock',
+      tree: {
+        lock: {
+          id: 'lock',
+          speaker: "Casier d'Edgar (Aile Est)",
+          text: "Un cadenas à 4 chiffres protège la Clé du Dortoir. Tenter une combinaison ?",
+          choices: [
+            { label: 'Entrer le code', openPuzzle: 'room2_locker' },
+            { label: 'Plus tard' },
+          ],
         },
-      };
-    },
+      },
+    }),
   },
 
   // === ZONE 3 ===
@@ -1383,22 +1397,10 @@ const HOTSPOTS: RoomHotspot[] = [
     x: 9,
     y: 43,
     w: 4,
-    h: 2,
+    h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.flags.room3_door_open,
+    isActive: (s) => !s.flags.room3_door_open,
     onInteract: (state) => {
-      if (state.flags.room3_door_open) {
-        return {
-          startId: 'done',
-          tree: {
-            done: {
-              id: 'done',
-              speaker: 'Machine à Café',
-              text: 'La machine ronronne ! Le Badge RH a ouvert le couloir Nord vers les Bureaux RH.',
-            },
-          },
-        };
-      }
       const missing: string[] = [];
       if (!state.inventory.includes('item_filter')) missing.push('Filtre propre');
       if (!state.inventory.includes('item_thermos')) missing.push('Eau chaude');
@@ -1434,12 +1436,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_poster_photo',
     zoneId: 'room3',
     label: 'Affiche Corporate',
-    x: 7,
-    y: 40,
+    x: 6,
+    y: 42,
     w: 2,
     h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.clues.includes('clue_old_photo'),
+    isActive: (s) => !s.clues.includes('clue_old_photo'),
     onInteract: () => ({
       startId: 'p',
       tree: {
@@ -1457,10 +1459,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_bed_filter',
     zoneId: 'room3',
     label: 'Couchette Sud-Ouest',
-    x: 8,
+    x: 7,
     y: 56,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_filter'),
+    isActive: (s) => !s.inventory.includes('item_filter'),
     onInteract: () => ({
       startId: 'f',
       tree: {
@@ -1478,11 +1480,11 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room3',
     label: 'Table Centrale',
     x: 9,
-    y: 47,
+    y: 48,
     w: 4,
-    h: 3,
+    h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_thermos'),
+    isActive: (s) => !s.inventory.includes('item_thermos'),
     onInteract: () => ({
       startId: 'w',
       tree: {
@@ -1500,9 +1502,9 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room3',
     label: 'Coin Haut Droite',
     x: 15,
-    y: 42,
+    y: 43,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_coffee_bean'),
+    isActive: (s) => !s.inventory.includes('item_coffee_bean'),
     onInteract: () => ({
       startId: 'b',
       tree: {
@@ -1521,9 +1523,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_file_a',
     zoneId: 'room4',
     label: 'Classeur Démographie',
-    x: 13,
-    y: 20,
+    x: 14,
+    y: 22,
     sparkle: true,
+    isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
       startId: 'a',
       tree: {
@@ -1540,8 +1543,9 @@ const HOTSPOTS: RoomHotspot[] = [
     zoneId: 'room4',
     label: 'Annexe Ouest (Dossier Rassi)',
     x: 5,
-    y: 25,
+    y: 24,
     sparkle: true,
+    isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
       startId: 'b',
       tree: {
@@ -1557,9 +1561,10 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_file_c',
     zoneId: 'room4',
     label: 'Dossier Ronchon',
-    x: 24,
-    y: 25,
+    x: 23,
+    y: 27,
     sparkle: true,
+    isActive: (s) => !s.flags.room4_door_open,
     onInteract: () => ({
       startId: 'c',
       tree: {
@@ -1580,35 +1585,21 @@ const HOTSPOTS: RoomHotspot[] = [
     w: 4,
     h: 2,
     sparkle: true,
-    sparkleCondition: (s) => !s.flags.room4_door_open,
-    onInteract: (state) => {
-      if (state.flags.room4_door_open) {
-        return {
-          startId: 'done',
-          tree: {
-            done: {
-              id: 'done',
-              speaker: 'PC RH (Déverrouillé)',
-              text: "Le Dossier Médical Secret est déjà dans ton CARNET et le couloir Est vers l'Infirmerie est ouvert !",
-            },
-          },
-        };
-      }
-      return {
-        startId: 'pc',
-        tree: {
-          pc: {
-            id: 'pc',
-            speaker: 'Terminal RH 1996',
-            text: "« ACCÈS DOSSIER MÉDICAL SECRET & SAS INFIRMERIE — Entrez l'année du mot de passe (4 chiffres) : »",
-            choices: [
-              { label: 'Saisir le mot de passe', openPuzzle: 'room4_hr_pc' },
-              { label: 'Quitter le terminal' },
-            ],
-          },
+    isActive: (s) => !s.flags.room4_door_open,
+    onInteract: () => ({
+      startId: 'pc',
+      tree: {
+        pc: {
+          id: 'pc',
+          speaker: 'Terminal RH 1996',
+          text: "« ACCÈS DOSSIER MÉDICAL SECRET & SAS INFIRMERIE — Entrez l'année du mot de passe (4 chiffres) : »",
+          choices: [
+            { label: 'Saisir le mot de passe', openPuzzle: 'room4_hr_pc' },
+            { label: 'Quitter le terminal' },
+          ],
         },
-      };
-    },
+      },
+    }),
   },
 
   // === ZONE 5 ===
@@ -1616,12 +1607,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_heal_machine',
     zoneId: 'room5',
     label: 'Machine de Soin Corporate',
-    x: 40,
-    y: 25,
-    w: 6,
-    h: 2,
+    x: 41,
+    y: 27,
+    w: 4,
+    h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_magic_thermo'),
+    isActive: (s) => !s.inventory.includes('item_magic_thermo') || s.factorySaved,
     onInteract: (state) => {
       if (state.factorySaved) {
         return {
@@ -1649,9 +1640,7 @@ const HOTSPOTS: RoomHotspot[] = [
             id: 'm2',
             speaker: 'Nicolas',
             portrait: 'nicolas_happy',
-            text: state.inventory.includes('item_magic_thermo')
-              ? "Quelle machine absurde… Heureusement j'ai déjà le Thermomètre à Magie !"
-              : "Tiens ! Posé sur le comptoir : un THERMOMÈTRE À MAGIE ! Il prouve que les lutins réagissent encore à une seule fréquence : le rire authentique + l'éclat du Flocon Magique !",
+            text: "Tiens ! Posé sur le comptoir : un THERMOMÈTRE À MAGIE ! Il prouve que les lutins réagissent encore à une seule fréquence : le rire authentique + l'éclat du Flocon Magique !",
             giveItem: 'item_magic_thermo',
             giveClue: 'clue_magic_freq',
           },
@@ -1663,40 +1652,26 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_prescription',
     zoneId: 'room5',
     label: 'Ordonnance Illisible',
-    x: 48,
-    y: 24,
-    w: 2,
+    x: 47,
+    y: 25,
+    w: 3,
     h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.flags.room5_door_open,
-    onInteract: (state) => {
-      if (state.flags.room5_door_open) {
-        return {
-          startId: 'done',
-          tree: {
-            done: {
-              id: 'done',
-              speaker: 'Tableau Médical',
-              text: "Ordonnance décodée (3142) ! Le couloir Est vers le Hangar de Randolf est ouvert.",
-            },
-          },
-        };
-      }
-      return {
-        startId: 'rx',
-        tree: {
-          rx: {
-            id: 'rx',
-            speaker: "Ordonnance du Médecin de l'Usine",
-            text: 'Ordre des 4 symboles pour le sas Est du Hangar : [ ŒIL VIDE ] → [ BONNET MOU ] → [ TASSE GLACÉE ] → [ SOUPIR INFINI ]. Associe les grades des 4 patients !',
-            choices: [
-              { label: 'Entrer le code du sas', openPuzzle: 'room5_prescription' },
-              { label: "Examiner les 4 patients d'abord" },
-            ],
-          },
+    isActive: (s) => !s.flags.room5_door_open,
+    onInteract: () => ({
+      startId: 'rx',
+      tree: {
+        rx: {
+          id: 'rx',
+          speaker: "Ordonnance du Médecin de l'Usine",
+          text: 'Ordre des 4 symboles pour le sas Est du Hangar : [ ŒIL VIDE ] → [ BONNET MOU ] → [ TASSE GLACÉE ] → [ SOUPIR INFINI ]. Associe les grades des 4 patients !',
+          choices: [
+            { label: 'Entrer le code du sas', openPuzzle: 'room5_prescription' },
+            { label: "Examiner les 4 patients d'abord" },
+          ],
         },
-      };
-    },
+      },
+    }),
   },
 
   // === ZONE 6 ===
@@ -1704,12 +1679,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_sleigh_map',
     zoneId: 'room6',
     label: 'Siège du Traîneau',
-    x: 67,
-    y: 32,
-    w: 6,
-    h: 5,
+    x: 66,
+    y: 31,
+    w: 8,
+    h: 9,
     sparkle: true,
-    sparkleCondition: (s) => !s.clues.includes('clue_flight_map'),
+    isActive: (s) => !s.clues.includes('clue_flight_map'),
     onInteract: (state) => {
       if (!state.flags.randolf_freed) {
         return {
@@ -1741,12 +1716,12 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_fuse_panel',
     zoneId: 'room6',
     label: 'Tableau des 5 Fusibles',
-    x: 58,
-    y: 28,
-    w: 3,
+    x: 57,
+    y: 29,
+    w: 4,
     h: 1,
     sparkle: true,
-    sparkleCondition: (s) => !s.flags.room6_door_open,
+    isActive: (s) => !s.flags.room6_door_open,
     onInteract: (state) => {
       if (!state.flags.randolf_freed) {
         return {
@@ -1756,18 +1731,6 @@ const HOTSPOTS: RoomHotspot[] = [
               id: 'first',
               speaker: 'Tableau Électrique',
               text: "Débranche d'abord Randolf du vélo-générateur avant de toucher aux fusibles !",
-            },
-          },
-        };
-      }
-      if (state.flags.room6_door_open) {
-        return {
-          startId: 'ok',
-          tree: {
-            ok: {
-              id: 'ok',
-              speaker: 'Tableau Électrique',
-              text: 'Les 5 fusibles sont au VERT ! La grande porte de garage Nord vers le Quai Polaire est dégelée.',
             },
           },
         };
@@ -1794,37 +1757,23 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_ice_key',
     zoneId: 'room7',
     label: 'Clé du Monte-Charge',
-    x: 70,
+    x: 69,
     y: 16,
     sparkle: true,
-    sparkleCondition: (s) => !s.inventory.includes('item_elevator_key'),
-    onInteract: (state) => {
-      if (state.inventory.includes('item_elevator_key')) {
-        return {
-          startId: 'got',
-          tree: {
-            got: {
-              id: 'got',
-              speaker: 'Lac Gelé',
-              text: 'Tu as déjà la Clé du Monte-Charge ! Glisse vers le HAUT pour quitter le lac.',
-            },
-          },
-        };
-      }
-      return {
-        startId: 'key',
-        tree: {
-          key: {
-            id: 'key',
-            speaker: 'Bravo !',
-            portrait: 'nicolas_happy',
-            text: 'Glissade parfaite ! Tu attrapes la CLÉ DU MONTE-CHARGE ! La passerelle vitrée Ouest vers la Salle du Conseil (Zone 8) est déverrouillée !',
-            giveItem: 'item_elevator_key',
-            setFlag: 'room7_door_open',
-          },
+    isActive: (s) => !s.inventory.includes('item_elevator_key'),
+    onInteract: () => ({
+      startId: 'key',
+      tree: {
+        key: {
+          id: 'key',
+          speaker: 'Bravo !',
+          portrait: 'nicolas_happy',
+          text: 'Glissade parfaite ! Tu attrapes la CLÉ DU MONTE-CHARGE ! La passerelle vitrée Ouest vers la Salle du Conseil (Zone 8) est déverrouillée !',
+          giveItem: 'item_elevator_key',
+          setFlag: 'room7_door_open',
         },
-      };
-    },
+      },
+    }),
   },
 
   // === ZONE 8 ===
@@ -1835,7 +1784,7 @@ const HOTSPOTS: RoomHotspot[] = [
     x: 35,
     y: 10,
     w: 4,
-    h: 5,
+    h: 6,
     sparkle: true,
     sparkleCondition: (s) => !s.flags.snowflake_freed,
     onInteract: (state) => {
@@ -1908,25 +1857,14 @@ const HOTSPOTS: RoomHotspot[] = [
     id: 'hs_director_terminal',
     zoneId: 'room8',
     label: 'Terminal de Direction',
-    x: 34,
+    x: 35,
     y: 7,
     w: 6,
     h: 1,
     sparkle: true,
+    isActive: (s) => !s.factorySaved,
     sparkleCondition: (s) => Boolean(s.flags.snowflake_freed) && !s.factorySaved,
     onInteract: (state) => {
-      if (state.factorySaved) {
-        return {
-          startId: 'done',
-          tree: {
-            done: {
-              id: 'done',
-              speaker: 'Terminal de Direction',
-              text: "PROTOCOLE ACTIF : « Rythme Humain, Pauses & Magie Partagée ». Redescends admirer toute l'usine reboostée jusqu'au Portail en Zone 1 !",
-            },
-          },
-        };
-      }
       if (!state.flags.snowflake_freed) {
         return {
           startId: 'wait',

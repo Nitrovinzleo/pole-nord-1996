@@ -75,24 +75,46 @@ describe('PÔLE NORD 1996 — Validation Méga-Carte Among Us (84x72)', () => {
     }
   });
 
-  it('vérifie la solution en 4 coups du lac gelé en Zone 7 (Quai Polaire) jusquà la Clé (70,16)', () => {
+  it('vérifie la solution en 4 coups du lac gelé en Zone 7 (Quai Polaire) jusquà la Clé (69,16)', () => {
     const flags = { room6_door_open: true };
-    expect(isWorldTileWalkable(WORLD, flags, 67, 19)).toBe(true);
+    expect(isWorldTileWalkable(WORLD, flags, 66, 19)).toBe(true);
 
-    const s1 = computeWorldIceSlidePath(WORLD, flags, 67, 19, 'up');
-    expect(s1.at(-1)).toEqual({ x: 67, y: 12 });
+    const s1 = computeWorldIceSlidePath(WORLD, flags, 66, 19, 'up');
+    expect(s1.at(-1)).toEqual({ x: 66, y: 13 });
 
-    const s2 = computeWorldIceSlidePath(WORLD, flags, 67, 12, 'right');
-    expect(s2.at(-1)).toEqual({ x: 73, y: 12 });
+    const s2 = computeWorldIceSlidePath(WORLD, flags, 66, 13, 'right');
+    expect(s2.at(-1)).toEqual({ x: 73, y: 13 });
 
-    const s3 = computeWorldIceSlidePath(WORLD, flags, 73, 12, 'down');
+    const s3 = computeWorldIceSlidePath(WORLD, flags, 73, 13, 'down');
     expect(s3.at(-1)).toEqual({ x: 73, y: 16 });
 
     const s4 = computeWorldIceSlidePath(WORLD, flags, 73, 16, 'left');
-    expect(s4.at(-1)).toEqual({ x: 70, y: 16 }); // Exact Elevator Key tile!
+    expect(s4.at(-1)).toEqual({ x: 69, y: 16 }); // Exact Elevator Key tile!
 
-    const s5 = computeWorldIceSlidePath(WORLD, flags, 70, 16, 'up');
-    expect(s5.at(-1)).toEqual({ x: 70, y: 9 }); // Clean exit onto north snow bank!
+    const s5 = computeWorldIceSlidePath(WORLD, flags, 69, 16, 'up');
+    expect(s5.at(-1)).toEqual({ x: 69, y: 10 }); // Clean exit onto north snow bank!
+  });
+
+  it('vérifie que les objets ramassés disparaissent bien des interactions actives', () => {
+    const noteHs = WORLD.hotspots.find((h) => h.id === 'hs_note_rh')!;
+    const emptyState = {
+      currentRoom: 'room1' as const,
+      playerX: 38,
+      playerY: 67,
+      playerDir: 'down' as const,
+      inventory: [],
+      clues: [],
+      flags: {},
+      visitedRooms: ['room1' as const],
+      remainingSeconds: 3600,
+      qcmCorrectCount: 0,
+      qcmTotalCount: 0,
+      factorySaved: false,
+      gameWon: false,
+      gameOver: false,
+    };
+    expect(noteHs.isActive?.(emptyState)).toBe(true);
+    expect(noteHs.isActive?.({ ...emptyState, inventory: ['item_note_rh'] })).toBe(false);
   });
 
   it('vérifie que le tableau des 5 fusibles ON/OFF (Zone 6) est solvable en 3 coups', () => {

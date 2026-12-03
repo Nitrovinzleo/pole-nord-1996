@@ -4,7 +4,8 @@ from PIL import Image, ImageDraw
 ROOT = r"c:\Users\vhoeb\Desktop\Code perso\escape game"
 ROOMS_DIR = os.path.join(ROOT, "public", "assets", "rooms")
 OUT_WORLD = os.path.join(ROOT, "public", "assets", "world_map.png")
-PREVIEW = r"C:\Users\vhoeb\.gemini\antigravity\brain\9d4ff979-4766-4d6d-86b3-126d46254469\scratch\world_map_preview.png"
+SCRATCH = r"C:\Users\vhoeb\.gemini\antigravity\brain\9d4ff979-4766-4d6d-86b3-126d46254469\scratch"
+os.makedirs(SCRATCH, exist_ok=True)
 
 COLS = 84
 ROWS = 72
@@ -13,14 +14,12 @@ W = COLS * TILE  # 2688
 H = ROWS * TILE  # 2304
 
 rooms = {i: Image.open(os.path.join(ROOMS_DIR, f"room{i}.png")).convert("RGBA") for i in range(1, 9)}
-# Mirror room6 horizontally so the giant Sleigh rests majestically on the East side
-# and the West entrance from the Infirmary opens directly onto clean Hangar floor!
 rooms[6] = rooms[6].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 world = Image.new("RGBA", (W, H), (11, 15, 25, 255))
 draw = ImageDraw.Draw(world)
 
-# Subtle dark Among-Us-style blueprint grid + twinkling arctic stars in exterior void
+# Dark Among-Us blueprint exterior void + stars
 for gx in range(0, W, 64):
     draw.line([(gx, 0), (gx, H)], fill=(17, 23, 38, 255), width=1)
 for gy in range(0, H, 64):
@@ -33,13 +32,27 @@ for i in range(200):
     draw.rectangle([sx, sy, sx + s, sy + s], fill=c)
 
 
-def tile_fill(target_img, patch, x0, y0, x1, y1):
-    pw, ph = patch.size
-    for y in range(y0, y1, ph):
-        for x in range(x0, x1, pw):
-            crop_w = min(pw, x1 - x)
-            crop_h = min(ph, y1 - y)
-            target_img.paste(patch.crop((0, 0, crop_w, crop_h)), (x, y))
+def draw_clean_tiled_floor(tx0, ty0, tw, th, base_col, grout_col, hi_col=None):
+    """Draw spotless pixel-aligned 32x32 floor tiles (ZERO double grout lines!)."""
+    for ty in range(ty0, ty0 + th):
+        for tx in range(tx0, tx0 + tw):
+            x0, y0 = tx * TILE, ty * TILE
+            draw.rectangle([x0, y0, x0 + TILE - 1, y0 + TILE - 1], fill=base_col)
+            if hi_col:
+                draw.line([(x0 + 2, y0 + 2), (x0 + TILE - 3, y0 + 2)], fill=hi_col, width=2)
+                draw.line([(x0 + 2, y0 + 2), (x0 + 2, y0 + TILE - 3)], fill=hi_col, width=2)
+            draw.rectangle([x0, y0, x0 + TILE - 1, y0 + TILE - 1], outline=grout_col, width=2)
+
+
+def draw_clean_back_wall(tx0, ty0, tw, wall_h_tiles, top_col, mid_col, base_col, trim_col):
+    x0, y0 = tx0 * TILE, ty0 * TILE
+    x1, y1 = (tx0 + tw) * TILE - 1, (ty0 + wall_h_tiles) * TILE - 1
+    draw.rectangle([x0, y0, x1, y1], fill=mid_col)
+    draw.rectangle([x0, y0, x1, y0 + 14], fill=top_col)
+    draw.rectangle([x0, y0 + 14, x1, y0 + 20], fill=trim_col)
+    draw.rectangle([x0, y1 - 12, x1, y1], fill=base_col)
+    draw.line([(x0, y1 - 12), (x1, y1 - 12)], fill=(26, 18, 22, 255), width=2)
+    draw.line([(x0, y1), (x1, y1)], fill=(26, 18, 22, 255), width=3)
 
 
 def draw_hull_wall(x0, y0, x1, y1, border_col=(48, 60, 84, 255), inner_col=(24, 30, 44, 255)):
@@ -48,30 +61,128 @@ def draw_hull_wall(x0, y0, x1, y1, border_col=(48, 60, 84, 255), inner_col=(24, 
     draw.rectangle([x0 - 4, y0 - 4, x1 + 4, y1 + 4], fill=inner_col)
 
 
+# === CLEAN CUTOUT PIXEL-ART FURNITURE MODELS (transparent, matching room2/3/4/6 exact palettes!) ===
+def draw_workbench_model(tx, ty, tw=5):
+    """Crisp pixel-art mahogany workbench matching Room 2's exact colors & 3px dark pixel outline!"""
+    x0, y0 = tx * TILE + 4, ty * TILE + 8
+    x1, y1 = (tx + tw) * TILE - 4, (ty + 2) * TILE - 6
+    K = (34, 22, 26, 255)
+    # Soft floor shadow
+    draw.rectangle([x0 + 4, y1 - 2, x1 + 4, y1 + 6], fill=(182, 166, 158, 170))
+    # Table legs
+    draw.rectangle([x0 + 4, y1 - 14, x0 + 16, y1], fill=(104, 48, 52, 255), outline=K, width=3)
+    draw.rectangle([x1 - 16, y1 - 14, x1 - 4, y1], fill=(104, 48, 52, 255), outline=K, width=3)
+    # Front apron panel
+    draw.rectangle([x0 + 4, y0 + 24, x1 - 4, y1 - 8], fill=(124, 58, 60, 255), outline=K, width=3)
+    # Tabletop beveled
+    draw.rectangle([x0, y0, x1, y0 + 26], fill=(162, 82, 80, 255), outline=K, width=3)
+    draw.rectangle([x0 + 4, y0 + 4, x1 - 4, y0 + 9], fill=(192, 112, 108, 255))
+    # Blueprint / quota sheet + wooden toy block on tabletop!
+    px0 = (x0 + x1) // 2 - 14
+    draw.rectangle([px0, y0 + 6, px0 + 28, y0 + 20], fill=(248, 244, 236, 255), outline=K, width=2)
+    draw.line([(px0 + 5, y0 + 11), (px0 + 22, y0 + 11)], fill=(120, 108, 104, 255), width=2)
+    draw.line([(px0 + 5, y0 + 15), (px0 + 18, y0 + 15)], fill=(190, 62, 66, 255), width=2)
+    # Wooden toy cube on left
+    draw.rectangle([x0 + 14, y0 + 4, x0 + 32, y0 + 20], fill=(188, 134, 96, 255), outline=K, width=2)
+    draw.rectangle([x0 + 16, y0 + 6, x0 + 30, y0 + 10], fill=(214, 166, 126, 255))
+
+
+def draw_stool_model(tx, ty):
+    cx, cy = tx * TILE + TILE // 2, ty * TILE + TILE // 2
+    K = (34, 22, 26, 255)
+    draw.ellipse([cx - 12, cy - 2, cx + 12, cy + 12], fill=(176, 160, 152, 160))
+    draw.rectangle([cx - 8, cy + 2, cx - 3, cy + 12], fill=(92, 46, 48, 255), outline=K, width=2)
+    draw.rectangle([cx + 3, cy + 2, cx + 8, cy + 12], fill=(92, 46, 48, 255), outline=K, width=2)
+    draw.ellipse([cx - 12, cy - 10, cx + 12, cy + 6], fill=(148, 76, 74, 255), outline=K, width=3)
+    draw.ellipse([cx - 8, cy - 8, cx + 6, cy], fill=(184, 112, 106, 255))
+
+
+def draw_locker_model(tx, ty):
+    """Edgar's metallic supervisor locker with keypad in East Wing of Room 2!"""
+    x0, y0 = tx * TILE + 2, ty * TILE + 2
+    x1, y1 = (tx + 1) * TILE - 2, (ty + 2) * TILE - 2
+    K = (26, 22, 30, 255)
+    draw.rectangle([x0, y0, x1, y1], fill=(128, 118, 126, 255), outline=K, width=3)
+    draw.rectangle([x0 + 4, y0 + 4, x1 - 4, y0 + 10], fill=(168, 158, 166, 255))
+    # Locker vents
+    for vy in (14, 19, 24):
+        draw.line([(x0 + 6, y0 + vy), (x1 - 6, y0 + vy)], fill=K, width=2)
+    # Red digital keypad + lock LED
+    draw.rectangle([x0 + 6, y0 + 32, x1 - 6, y0 + 46], fill=(54, 46, 56, 255), outline=K, width=2)
+    draw.rectangle([x0 + 9, y0 + 35, x0 + 15, y0 + 39], fill=(236, 78, 78, 255))
+    draw.rectangle([x0 + 6, y0 + 50, x1 - 6, y1 - 4], fill=(154, 68, 72, 255), outline=K, width=2)
+
+
+def draw_conveyor_strip(tx0, ty, tw):
+    """Clean horizontal steel-and-crimson conveyor strip matching Room 2's belt."""
+    x0, y0 = tx0 * TILE, ty * TILE + 6
+    x1, y1 = (tx0 + tw) * TILE, (ty + 2) * TILE - 4
+    K = (34, 22, 26, 255)
+    # Shadow underneath
+    draw.rectangle([x0, y1, x1, y1 + 6], fill=(182, 166, 158, 160))
+    # Crimson frame & legs
+    draw.rectangle([x0, y0, x1, y1], fill=(142, 66, 68, 255), outline=K, width=3)
+    draw.rectangle([x0, y0 + 6, x1, y0 + 34], fill=(176, 152, 146, 255), outline=K, width=3)
+    for rx in range(x0 + 10, x1 - 4, 14):
+        draw.line([(rx, y0 + 7), (rx, y0 + 33)], fill=(96, 74, 72, 255), width=2)
+    for px in range(x0 + 14, x1 - 8, 28):
+        draw.rectangle([px, y0 + 36, px + 8, y1 - 2], fill=(78, 36, 40, 255), outline=K, width=2)
+    # Unfinished gift boxes sitting cleanly on the belt
+    draw.rectangle([x0 + 36, y0 + 8, x0 + 64, y0 + 30], fill=(184, 128, 96, 255), outline=K, width=3)
+    draw.rectangle([x0 + 47, y0 + 8, x0 + 53, y0 + 30], fill=(198, 52, 56, 255))
+    draw.rectangle([x0 + 172, y0 + 10, x0 + 202, y0 + 30], fill=(198, 52, 56, 255), outline=K, width=3)
+    draw.rectangle([x0 + 184, y0 + 10, x0 + 190, y0 + 30], fill=(244, 212, 92, 255))
+
+
+def draw_olive_bunk(tx, ty):
+    """Crisp Game Boy olive bunk bed model matching Room 3's exact palette."""
+    x0, y0 = tx * TILE + 2, ty * TILE + 4
+    x1, y1 = (tx + 3) * TILE - 2, (ty + 2) * TILE - 4
+    K = (18, 34, 24, 255)
+    draw.rectangle([x0, y0, x1, y1], fill=(122, 142, 74, 255), outline=K, width=3)
+    draw.rectangle([x0 + 6, y0 + 6, x0 + 26, y1 - 6], fill=(220, 232, 152, 255), outline=K, width=2)  # pillow
+    draw.rectangle([x0 + 28, y0 + 6, x1 - 8, y1 - 6], fill=(154, 174, 94, 255), outline=K, width=2)   # blanket
+    draw.rectangle([x0, y0, x0 + 8, y1], fill=(82, 102, 52, 255), outline=K, width=2)
+    draw.rectangle([x1 - 8, y0, x1, y1], fill=(82, 102, 52, 255), outline=K, width=2)
+
+
+def draw_mailbag_stack(tx, ty):
+    """Clean overflowing mailbags matching Room 4's palette."""
+    x0, y0 = tx * TILE + 4, ty * TILE + 6
+    K = (22, 28, 42, 255)
+    for ox, oy in [(0, 8), (38, 0), (74, 10)]:
+        draw.ellipse([x0 + ox, y0 + oy + 8, x0 + ox + 36, y0 + oy + 42], fill=(168, 148, 114, 255), outline=K, width=3)
+        draw.rectangle([x0 + ox + 8, y0 + oy, x0 + ox + 28, y0 + oy + 14], fill=(240, 244, 252, 255), outline=K, width=2)
+        draw.line([(x0 + ox + 6, y0 + oy + 14), (x0 + ox + 30, y0 + oy + 14)], fill=(118, 92, 62, 255), width=3)
+
+
+def draw_hay_pen(tx, ty):
+    """Clean wooden stable pen + golden hay matching Room 6's palette."""
+    x0, y0 = tx * TILE + 4, ty * TILE + 4
+    x1, y1 = (tx + 5) * TILE - 4, (ty + 4) * TILE - 4
+    K = (20, 24, 38, 255)
+    # Hay mound
+    draw.ellipse([x0 + 10, y0 + 10, x1 - 10, y1 - 16], fill=(214, 178, 72, 255), outline=K, width=3)
+    draw.ellipse([x0 + 26, y0 + 16, x1 - 24, y1 - 28], fill=(242, 212, 104, 255))
+    # Wooden stable fence across front & sides
+    draw.rectangle([x0, y1 - 26, x1, y1 - 16], fill=(138, 92, 54, 255), outline=K, width=3)
+    draw.rectangle([x0, y1 - 12, x1, y1 - 2], fill=(118, 76, 44, 255), outline=K, width=3)
+    for fx in range(x0, x1 - 6, 26):
+        draw.rectangle([fx, y1 - 32, fx + 10, y1], fill=(154, 104, 60, 255), outline=K, width=2)
+
+
 def draw_corridor(cx0, cy0, cx1, cy1, style="metal", draw_walls=True):
     x0, y0 = cx0 * TILE, cy0 * TILE
     x1, y1 = (cx1 + 1) * TILE, (cy1 + 1) * TILE
 
     if style == "metal":
-        wall_c = (66, 78, 102, 255)
-        floor_a = (138, 152, 172, 255)
-        floor_b = (118, 132, 152, 255)
-        trim_c = (196, 62, 66, 255)
+        wall_c, floor_a, floor_b, trim_c = (66, 78, 102, 255), (138, 152, 172, 255), (118, 132, 152, 255), (196, 62, 66, 255)
     elif style == "ice":
-        wall_c = (82, 136, 184, 255)
-        floor_a = (188, 228, 250, 255)
-        floor_b = (160, 210, 240, 255)
-        trim_c = (236, 250, 255, 255)
+        wall_c, floor_a, floor_b, trim_c = (82, 136, 184, 255), (188, 228, 250, 255), (160, 210, 240, 255), (236, 250, 255, 255)
     elif style == "glass":
-        wall_c = (146, 184, 224, 255)
-        floor_a = (170, 208, 240, 255)
-        floor_b = (140, 182, 222, 255)
-        trim_c = (242, 208, 92, 255)
-    else:  # clinic
-        wall_c = (94, 150, 136, 255)
-        floor_a = (214, 242, 230, 255)
-        floor_b = (192, 228, 214, 255)
-        trim_c = (186, 94, 110, 255)
+        wall_c, floor_a, floor_b, trim_c = (146, 184, 224, 255), (170, 208, 240, 255), (140, 182, 222, 255), (242, 208, 92, 255)
+    else:
+        wall_c, floor_a, floor_b, trim_c = (94, 150, 136, 255), (214, 242, 230, 255), (192, 228, 214, 255), (186, 94, 110, 255)
 
     horizontal = (cx1 - cx0) > (cy1 - cy0)
     if draw_walls:
@@ -101,27 +212,13 @@ def draw_corridor(cx0, cy0, cx1, cy1, style="metal", draw_walls=True):
         draw.rectangle([x1 - 5, y0, x1 - 2, y1], fill=trim_c)
 
 
-def paste_room_styled(room_img, tx0, ty0, tw, th, border_col, carve_corners=False, extra_wings=None):
+def paste_room_main(room_img, tx0, ty0, tw, th, border_col, carve_corners=False):
     x0, y0 = tx0 * TILE, ty0 * TILE
     pw, ph = tw * TILE, th * TILE
     x1, y1 = x0 + pw, y0 + ph
-
     draw_hull_wall(x0, y0, x1, y1, border_col=border_col)
-
-    if extra_wings:
-        for wx0, wy0, wtw, wth, floor_sample, wall_sample in extra_wings:
-            ax0, ay0 = wx0 * TILE, wy0 * TILE
-            ax1, ay1 = ax0 + wtw * TILE, ay0 + wth * TILE
-            draw_hull_wall(ax0, ay0, ax1, ay1, border_col=border_col)
-            patch = room_img.crop(floor_sample)
-            tile_fill(world, patch, ax0, ay0, ax1, ay1)
-            if wall_sample:
-                wpatch = room_img.crop(wall_sample)
-                tile_fill(world, wpatch, ax0, ay0, ax1, ay0 + wpatch.height)
-
     scaled = room_img.resize((pw, ph), Image.Resampling.LANCZOS)
     world.paste(scaled, (x0, y0))
-
     if carve_corners:
         c = TILE * 2
         for poly in [
@@ -134,97 +231,78 @@ def paste_room_styled(room_img, tx0, ty0, tw, th, border_col, carve_corners=Fals
             draw.line([poly[1], poly[2]], fill=border_col, width=8)
 
 
-# 1. DRAW ALL 8 DISTINCTLY SHAPED, NON-SQUARE ARCHITECTURAL ZONES!
+# ============================================================
+# 1. PLACE ALL 8 DISTINCTLY SHAPED ZONES + SPOTLESS CUTOUT WINGS!
+# ============================================================
 
-# ZONE 1 — Hall d'Arrivée & Portail Gelé (18x15 Octagonal Frozen Hub: cols 30..47, rows 56..70)
-paste_room_styled(rooms[1], 30, 56, 18, 15, border_col=(82, 134, 182, 255), carve_corners=True)
+# ZONE 1 — Hall & Portail Gelé (Octagon)
+paste_room_main(rooms[1], 30, 56, 18, 15, border_col=(82, 134, 182, 255), carve_corners=True)
 
-# ZONE 2 — Chaîne de Montage / Atelier Jouets (29x15 Panoramic L-Workshop: main cols 25..44 rows 39..53 + clean East Shipping Wing cols 44..53 rows 42..53)
-paste_room_styled(
-    rooms[2], 25, 39, 20, 15,
-    border_col=(148, 72, 74, 255),
-    extra_wings=[
-        # Clean plain cream-tile floor sample from Room 2's bottom-center aisle (210..274, 415..479)!
-        (44, 42, 10, 12, (212, 416, 276, 480), (64, 0, 192, 64)),
-    ],
-)
-# Add clean conveyor segment + supervisor workbench in East Wing
-east_belt = rooms[2].crop((0, 72, 256, 162)).resize((9 * TILE, 3 * TILE), Image.Resampling.LANCZOS)
-world.paste(east_belt, (45 * TILE, 44 * TILE))
-east_bench = rooms[2].crop((26, 212, 204, 278)).resize((6 * TILE, 2 * TILE), Image.Resampling.LANCZOS)
-world.paste(east_bench, (46 * TILE, 49 * TILE))
+# ZONE 2 — Atelier Jouets (Main 20x15 + Clean East Supervisor Wing 10x12!)
+draw_hull_wall(44 * TILE, 42 * TILE, 54 * TILE, 54 * TILE, border_col=(148, 72, 74, 255))
+draw_clean_tiled_floor(44, 44, 10, 10, (242, 236, 228, 255), (192, 178, 170, 255), (250, 246, 240, 255))
+draw_clean_back_wall(44, 42, 10, 2, (112, 48, 52, 255), (176, 128, 126, 255), (126, 62, 64, 255), (186, 86, 86, 255))
+paste_room_main(rooms[2], 25, 39, 20, 15, border_col=(148, 72, 74, 255))
+# Seamlessly open the wall between main Zone 2 and East Wing (cols 44..45, rows 45..52)
+draw_clean_tiled_floor(44, 45, 2, 8, (242, 236, 228, 255), (192, 178, 170, 255), (250, 246, 240, 255))
+# Place spotless cutout models inside East Wing!
+draw_conveyor_strip(45, 43, 8)
+draw_workbench_model(46, 49, tw=5)
+draw_stool_model(48, 51)
+draw_locker_model(52, 43)
 
-# ZONE 3 — Salle de Pause & Dortoir des Lutins (16x20 Vertical T-Wing: upper cols 3..18 rows 39..52 + clean lower Dorm Alcove cols 5..16 rows 52..58)
-paste_room_styled(
-    rooms[3], 3, 39, 16, 14,
-    border_col=(72, 114, 78, 255),
-    extra_wings=[
-        # Clean plain olive tile sample from Room 3's open floor (220..284, 400..464)!
-        (5, 52, 12, 7, (220, 400, 284, 464), None),
-    ],
-)
-# Add 2 clean bunk beds flanking the lower T-wing
-bunk_l = rooms[3].crop((0, 206, 94, 344)).resize((3 * TILE, 5 * TILE), Image.Resampling.LANCZOS)
-bunk_r = rooms[3].crop((418, 206, 512, 344)).resize((3 * TILE, 5 * TILE), Image.Resampling.LANCZOS)
-world.paste(bunk_l, (5 * TILE, 53 * TILE))
-world.paste(bunk_r, (14 * TILE, 53 * TILE))
+# ZONE 3 — Pause & Dortoir (Upper 16x14 + Clean Lower T-Alcove 12x7!)
+draw_hull_wall(5 * TILE, 52 * TILE, 17 * TILE, 59 * TILE, border_col=(72, 114, 78, 255))
+draw_clean_tiled_floor(5, 52, 12, 7, (206, 218, 134, 255), (154, 168, 92, 255), (222, 234, 152, 255))
+paste_room_main(rooms[3], 3, 39, 16, 14, border_col=(72, 114, 78, 255))
+draw_clean_tiled_floor(8, 52, 6, 1, (206, 218, 134, 255), (154, 168, 92, 255), (222, 234, 152, 255))
+# Clean olive bunk bed models flanking lower T-wing!
+draw_olive_bunk(5, 53)
+draw_olive_bunk(5, 56)
+draw_olive_bunk(14, 53)
+draw_olive_bunk(14, 56)
 
-# ZONE 4 — Bureaux RH & Archives (24x17 L-Shaped Archive Wing: main cols 8..26 rows 18..34 + clean West Mail Annex cols 3..8 rows 20..32)
-paste_room_styled(
-    rooms[4], 8, 18, 19, 17,
-    border_col=(88, 110, 138, 255),
-    extra_wings=[
-        # Clean plain slate tile sample from Room 4's open corridor (160..224, 384..448)!
-        (3, 20, 6, 13, (160, 384, 224, 448), (192, 0, 320, 64)),
-    ],
-)
-mail_crop = rooms[4].crop((0, 0, 176, 176)).resize((5 * TILE, 5 * TILE), Image.Resampling.LANCZOS)
-world.paste(mail_crop, (3 * TILE, 21 * TILE))
+# ZONE 4 — Bureaux RH & Archives (Main 19x17 + Clean West Archive Annex 6x13!)
+draw_hull_wall(3 * TILE, 20 * TILE, 9 * TILE, 33 * TILE, border_col=(88, 110, 138, 255))
+draw_clean_tiled_floor(3, 22, 6, 11, (148, 168, 188, 255), (104, 124, 148, 255), (168, 188, 206, 255))
+draw_clean_back_wall(3, 20, 6, 2, (74, 92, 116, 255), (124, 144, 168, 255), (84, 102, 128, 255), (106, 126, 152, 255))
+paste_room_main(rooms[4], 8, 18, 19, 17, border_col=(88, 110, 138, 255))
+draw_clean_tiled_floor(8, 26, 3, 5, (148, 168, 188, 255), (104, 124, 148, 255), (168, 188, 206, 255))
+draw_mailbag_stack(4, 22)
 
-# ZONE 5 — Infirmerie Corporate (18x15 Rounded Clinical Hub: cols 34..51 rows 22..36)
-paste_room_styled(rooms[5], 34, 22, 18, 15, border_col=(104, 162, 146, 255), carve_corners=True)
+# ZONE 5 — Infirmerie Corporate (Rounded Clinic)
+paste_room_main(rooms[5], 34, 22, 18, 15, border_col=(104, 162, 146, 255), carve_corners=True)
 
-# ZONE 6 — Hangar des Traîneaux & Écurie de Randolf (26x17 Giant Panoramic Hangar: main cols 56..74 rows 25..41 + clean East Stable Bay cols 74..81 rows 28..41)
-paste_room_styled(
-    rooms[6], 56, 25, 19, 17,
-    border_col=(62, 84, 132, 255),
-    extra_wings=[
-        # Clean midnight-blue floor tile sample from Room 6 (220..284, 320..384)!
-        (74, 28, 8, 14, (220, 320, 284, 384), (32, 0, 160, 64)),
-    ],
-)
-hay_crop = rooms[6].crop((0, 310, 185, 512)).resize((6 * TILE, 6 * TILE), Image.Resampling.LANCZOS)
-world.paste(hay_crop, (75 * TILE, 35 * TILE))
+# ZONE 6 — Hangar des Traîneaux & Randolf (Main 19x17 + Clean East Stable Bay 8x14!)
+draw_hull_wall(74 * TILE, 28 * TILE, 82 * TILE, 42 * TILE, border_col=(62, 84, 132, 255))
+draw_clean_tiled_floor(74, 30, 8, 12, (58, 84, 126, 255), (36, 56, 92, 255), (72, 100, 146, 255))
+draw_clean_back_wall(74, 28, 8, 2, (34, 50, 82, 255), (62, 84, 122, 255), (156, 126, 62, 255), (84, 108, 148, 255))
+paste_room_main(rooms[6], 56, 25, 19, 17, border_col=(62, 84, 132, 255))
+draw_clean_tiled_floor(74, 30, 2, 10, (58, 84, 126, 255), (36, 56, 92, 255), (72, 100, 146, 255))
+draw_hay_pen(76, 36)
 
-# ZONE 7 — Quai Polaire Extérieur (24x20 Open Snowy Arctic Clearing: cols 58..81 rows 2..21)
-paste_room_styled(rooms[7], 58, 2, 24, 20, border_col=(134, 202, 240, 255), carve_corners=True)
+# ZONE 7 — Quai Polaire Extérieur (Open Arctic Clearing)
+paste_room_main(rooms[7], 58, 2, 24, 20, border_col=(134, 202, 240, 255), carve_corners=True)
 
-# ZONE 8 — Conseil des Anciens & Cœur du Flocon Magique (22x18 Octagonal Reactor: cols 26..47 rows 2..19)
-paste_room_styled(rooms[8], 26, 2, 22, 18, border_col=(168, 44, 52, 255), carve_corners=True)
+# ZONE 8 — Conseil des Anciens & Cœur du Flocon (Octagonal Reactor)
+paste_room_main(rooms[8], 26, 2, 22, 18, border_col=(168, 44, 52, 255), carve_corners=True)
 
-# 2. DRAW ALL CLEAN FLUSH CORRIDORS (NEVER OVERLAPPING FURNITURE!)
+# ============================================================
+# 2. CONNECTING CORRIDORS
+# ============================================================
 corridors = [
-    # 1 -> 2: Hall North door to Atelier South door
     (38, 54, 39, 55, "ice"),
-    # 2 -> 3: Atelier West middle aisle to Dorm East middle aisle
     (19, 46, 24, 47, "metal"),
-    # 3 -> 4: Dorm North-East open floor to RH South main door!
     (15, 35, 16, 38, "metal"),
-    # 4 -> 5: RH East open aisle to Infirmary West middle aisle (between upper & lower beds!)
     (27, 29, 33, 30, "clinic"),
-    # 5 -> 6: Infirmary East middle aisle to Hangar West open floor (mirrored sleigh is on East!)
     (52, 29, 55, 30, "metal"),
-    # 6 -> 7: Hangar North Frosted Garage door to Polar Dock South snow entry!
     (65, 22, 67, 24, "ice"),
-    # 7 -> 8: Polar Dock West open snow to Council East lower open aisle (below cabinets!)
     (48, 15, 57, 16, "glass"),
-    # Express Epilogue Glass Bridge: Council South to Infirmary North-Left (left of counter!)
     (36, 20, 37, 21, "glass"),
 ]
 for cx0, cy0, cx1, cy1, st in corridors:
     draw_corridor(cx0, cy0, cx1, cy1, style=st, draw_walls=True)
 
-# Subtle 12px doorway threshold mats right at the wall seams (no furniture covered!)
 thresholds = [
     (38, 53, 39, 56, "ice"),
     (18, 46, 25, 47, "metal"),
@@ -239,8 +317,8 @@ for cx0, cy0, cx1, cy1, st in thresholds:
     draw_corridor(cx0, cy0, cx1, cy1, style=st, draw_walls=False)
 
 world.save(OUT_WORLD)
-print(f"Saved polished seamless mega-world: {OUT_WORLD} ({W}x{H})")
+print(f"Saved spotless mega-world: {OUT_WORLD}")
 
-preview = world.resize((W // 3, H // 3), Image.Resampling.LANCZOS)
-preview.save(PREVIEW)
-print(f"Saved preview: {PREVIEW}")
+# Save zoomed Zone 2 QA image!
+world.crop((24 * TILE, 38 * TILE, 55 * TILE, 55 * TILE)).save(os.path.join(SCRATCH, "qa_zone2_clean.png"))
+print("Saved QA Zone 2!")

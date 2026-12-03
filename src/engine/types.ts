@@ -102,6 +102,8 @@ export interface RoomHotspot {
   h?: number;
   sparkle?: boolean;
   sparkleCondition?: (state: GameState) => boolean;
+  /** When returns false, the hotspot is completely gone (no sparkle, no !, no interaction) */
+  isActive?: (state: GameState) => boolean;
   onInteract: (state: GameState) => { tree: DialogueTree; startId: string };
 }
 

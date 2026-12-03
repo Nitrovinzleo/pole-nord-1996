@@ -135,6 +135,7 @@ export function findWorldInteractableAhead(
   }
 
   for (const hs of world.hotspots) {
+    if (hs.isActive && !hs.isActive(state)) continue;
     const w = hs.w ?? 1;
     const h = hs.h ?? 1;
     if (tx >= hs.x && tx < hs.x + w && ty >= hs.y && ty < hs.y + h) {
@@ -149,6 +150,7 @@ export function findWorldInteractableAhead(
 
   // Also check floor hotspot right under player's feet
   for (const hs of world.hotspots) {
+    if (hs.isActive && !hs.isActive(state)) continue;
     const w = hs.w ?? 1;
     const h = hs.h ?? 1;
     if (px >= hs.x && px < hs.x + w && py >= hs.y && py < hs.y + h) {

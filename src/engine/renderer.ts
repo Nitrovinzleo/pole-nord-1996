@@ -112,6 +112,7 @@ export function renderWorldFrame(params: WorldRenderParams): void {
 
   // 3. Subtle pixel sparkles on interactive clues/objects in viewport
   for (const hs of world.hotspots) {
+    if (hs.isActive && !hs.isActive(state)) continue;
     const show = hs.sparkle && (!hs.sparkleCondition || hs.sparkleCondition(state));
     if (!show) continue;
     const cx = (hs.x + (hs.w ?? 1) / 2) * TILE_PX;
