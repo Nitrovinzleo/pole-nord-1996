@@ -6,6 +6,7 @@ import {
   TILE_PX,
 } from './movement';
 import { Direction, GameState, WorldDef } from './types';
+import { renderWorldAmbientEffects, renderWorldForegroundAtmosphere } from './worldEffects';
 
 export const VIEWPORT_W = 576; // 18 x 18 visible tiles around Nicolas (generous Among-Us sightline!)
 export const VIEWPORT_H = 576;
@@ -30,6 +31,11 @@ const SNOWFLAKES = Array.from({ length: 48 }, (_, i) => ({
   size: i % 3 === 0 ? 4 : 3,
   drift: ((i % 7) - 3) * 0.14,
 }));
+
+let bannerZoneId: string | null = null;
+let bannerStartMs = 0;
+let bannerLabel = '';
+let bannerColor = '#4a8ec2';
 
 export function renderWorldFrame(params: WorldRenderParams): void {
   const {
@@ -73,6 +79,11 @@ export function renderWorldFrame(params: WorldRenderParams): void {
     VIEWPORT_W,
     VIEWPORT_H
   );
+
+  const viewport = { x: camX, y: camY, w: VIEWPORT_W, h: VIEWPORT_H };
+
+  // 1b. Live room-space animations (portal, alive conveyor belt, ECG, CRT, fuses, steam, Snowflake!)
+  renderWorldAmbientEffects(ctx, viewport, state, timeMs);
 
   // 2. Physical Blast Doors inside corridors (closed crimson/steel shutter vs open green frame!)
   for (const door of world.doors) {
@@ -227,6 +238,9 @@ export function renderWorldFrame(params: WorldRenderParams): void {
     VIEWPORT_H
   );
 
+  // 4b-bis. Live foreground atmosphere: flickering lanterns, elf mood bubbles & Christmas fairy garlands!
+  renderWorldForegroundAtmosphere(ctx, viewport, state, world.npcs, timeMs);
+
   // 4c. Context bubble `!` drawn ON TOP of foreground occlusion so it is always crisp & readable
   const ahead = findWorldInteractableAhead(
     world,
@@ -251,20 +265,27 @@ export function renderWorldFrame(params: WorldRenderParams): void {
 
   ctx.restore();
 
-  // 5. Epilogue festive golden glow & fairy lights (screen-space)
+  // 5. Epilogue festive golden glow (subtle warm screen-space aura)
   if (state.factorySaved) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    const pulse = 0.08 + 0.04 * Math.sin(timeMs / 400);
-    ctx.fillStyle = `rgba(255, 224, 130, ${pulse.toFixed(3)})`;
+    const pulse = 0.055 + 0.03 * Math.sin(timeMs / 440);
+    ctx.fillStyle = `rgba(255, 220, 120, ${pulse.toFixed(3)})`;
     ctx.fillRect(0, 0, VIEWPORT_W, VIEWPORT_H);
     ctx.restore();
   }
 
-  // 6. Ambient falling pixel snow (in Polar Dock Zone 7 OR festive snow everywhere once saved!)
+  // 6. Ambient falling pixel snow (in Polar Dock Zone 7 OR golden festive snow everywhere once saved!)
   const curZone = detectZoneAt(world, Math.round(renderX), Math.round(renderY));
+  if (curZone && curZone.id !== bannerZoneId) {
+    bannerZoneId = curZone.id;
+    bannerStartMs = timeMs;
+    bannerLabel = `ZONE ${curZone.index} · ${curZone.shortName.toUpperCase()}`;
+    bannerColor = curZone.color;
+  }
+
   if (curZone?.ambientSnow || state.factorySaved) {
-    ctx.fillStyle = state.factorySaved ? 'rgba(255, 250, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = state.factorySaved ? 'rgba(255, 248, 196, 0.85)' : 'rgba(255, 255, 255, 0.85)';
     for (const f of SNOWFLAKES) {
       const sy = (f.y + timeMs * 0.045 * f.speed) % VIEWPORT_H;
       const sx =
@@ -272,6 +293,50 @@ export function renderWorldFrame(params: WorldRenderParams): void {
         VIEWPORT_W;
       ctx.fillRect(Math.round(sx), Math.round(sy), f.size, f.size);
     }
+  }
+
+  // 6b. Retro Cinematic Zone Entry Ribbon (slides in cleanly at top-left for 2.4s on zone change!)
+  const bannerElapsed = timeMs - bannerStartMs;
+  if (bannerLabel && bannerElapsed >= 0 && bannerElapsed < 2400) {
+    const alpha =
+      bannerElapsed < 250
+        ? bannerElapsed / 250
+        : bannerElapsed > 1950
+        ? (2400 - bannerElapsed) / 450
+        : 1;
+    const slideX = Math.round((1 - Math.min(1, bannerElapsed / 220)) * -40);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    const bx = 12 + slideX;
+    const by = 12;
+    const bw = 276;
+    const bh = 28;
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = state.factorySaved ? '#ffd84d' : bannerColor;
+    ctx.fillRect(bx, by, 6, bh);
+    ctx.strokeStyle = state.factorySaved ? '#ffd84d' : '#7b96c4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = '#f8f8f8';
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(bannerLabel, bx + 14, by + 18);
+    ctx.restore();
+  } else if (state.factorySaved) {
+    // Celebratory Epilogue objective badge in top-left once factory is reboosted!
+    ctx.save();
+    const glow = Math.floor(timeMs / 450) % 2 === 0;
+    ctx.fillStyle = 'rgba(22, 16, 8, 0.86)';
+    ctx.fillRect(12, 12, 290, 24);
+    ctx.strokeStyle = glow ? '#ffe66d' : '#d6a438';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 290, 24);
+    ctx.fillStyle = '#fff5b8';
+    ctx.font = '7px "Press Start 2P", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('★ USINE ILLUMINÉE · PORTAIL ZONE 1', 20, 27);
+    ctx.restore();
   }
 
   // 7. Golden shockwave expansion on Magic Snowflake release
